@@ -3,33 +3,45 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>SBKV Cricket Game</title>
+  <title>SBKV Cricket Game Pro</title>
   <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
     html, body, #game-root {
       margin: 0; width: 100%; height: 100%; overflow: hidden;
-      background: #0b1610; font-family: system-ui, -apple-system, sans-serif; color: #fff;
+      background: #0b132b; font-family: system-ui, -apple-system, sans-serif; color: #fff;
     }
     #scene { display: block; width: 100%; height: 100%; touch-action: none; }
 
     .hud-top {
-      position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
-      display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 12;
+      position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
+      display: flex; flex-direction: column; align-items: center; gap: 5px; z-index: 14; width: min(96vw, 560px);
     }
-    .mode-switch {
-      display: flex; gap: 6px; padding: 4px; border-radius: 999px;
-      background: rgba(15, 23, 42, .85); border: 1px solid rgba(250, 204, 21, .45);
+    .bar-row {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
     }
-    .mode-btn {
-      border: 0; border-radius: 999px; padding: 6px 14px; font-weight: 800; font-size: 12px;
+    .pill-group {
+      display: flex; gap: 3px; padding: 3px; border-radius: 999px;
+      background: rgba(15, 23, 42, .9); border: 1px solid rgba(250, 204, 21, .45);
+    }
+    .pill-btn {
+      border: 0; border-radius: 999px; padding: 5px 10px; font-weight: 800; font-size: 10px;
       background: transparent; color: #cbd5e1; cursor: pointer;
     }
-    .mode-btn.active {
-      background: linear-gradient(135deg, #facc15, #eab308); color: #0f172a;
+    .pill-btn.active { background: linear-gradient(135deg, #facc15, #eab308); color: #0f172a; }
+    .team-select {
+      border-radius: 999px; padding: 5px 10px; font-weight: 800; font-size: 11px;
+      background: rgba(15, 23, 42, .92); color: #fff; border: 1px solid rgba(255,255,255,.35);
     }
+
+    .chase-banner {
+      display: none; gap: 10px; align-items: center; padding: 4px 12px; border-radius: 999px;
+      background: rgba(2, 132, 199, .28); border: 1px solid #38bdf8; font-size: 11px; font-weight: 800;
+    }
+    .chase-banner.show { display: flex; }
+
     .timing-wrap {
-      position: relative; width: min(320px, 72vw); height: 14px; pointer-events: none;
+      position: relative; width: min(310px, 74vw); height: 12px; pointer-events: none;
       background: rgba(0,0,0,.65); border: 1px solid rgba(255,255,255,.28); border-radius: 999px; overflow: hidden;
     }
     .timing-fill {
@@ -39,31 +51,34 @@
     }
     .timing-label {
       position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
-      font-size: 9px; font-weight: 800; letter-spacing: .08em;
+      font-size: 8px; font-weight: 800; letter-spacing: .08em;
     }
     .toast-msg {
-      padding: 5px 14px; border-radius: 999px; font-weight: 800; font-size: 13px; pointer-events: none;
-      background: rgba(15, 23, 42, .85); border: 1px solid rgba(250, 204, 21, .6); color: #fde047;
+      padding: 4px 14px; border-radius: 999px; font-weight: 900; font-size: 12px; pointer-events: none;
+      background: rgba(15, 23, 42, .88); border: 1px solid rgba(250, 204, 21, .65); color: #fde047;
     }
 
     .pitch-pad {
-      position: fixed; left: 16px; bottom: 76px; width: 112px; height: 112px; z-index: 10;
+      position: fixed; left: 14px; bottom: 74px; width: 104px; height: 104px; z-index: 10; display: none;
     }
+    .pitch-pad.show { display: block; }
     .pitch-ring {
       width: 100%; height: 100%; border-radius: 50%;
-      background: radial-gradient(circle, rgba(34,197,94,.22), rgba(0,0,0,.65));
+      background: radial-gradient(circle, rgba(34,197,94,.24), rgba(0,0,0,.68));
       border: 2px solid rgba(255,255,255,.35);
     }
     .pitch-marker {
       position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px;
       border-radius: 50%; background: #facc15; box-shadow: 0 0 10px #facc15; pointer-events: none;
     }
-    .bowl-btn {
-      position: fixed; right: 18px; bottom: 86px; z-index: 11;
-      padding: 14px 22px; border: 0; border-radius: 999px; font-weight: 900; letter-spacing: .06em;
-      background: linear-gradient(135deg, #facc15, #eab308); color: #111827;
+
+    .action-btn {
+      position: fixed; right: 16px; bottom: 82px; z-index: 12;
+      padding: 13px 22px; border: 0; border-radius: 999px; font-weight: 900; letter-spacing: .06em;
+      background: linear-gradient(135deg, #22c55e, #16a34a); color: #fff;
       box-shadow: 0 8px 24px rgba(0,0,0,.45); cursor: pointer;
     }
+    .action-btn.bowl { background: linear-gradient(135deg, #facc15, #eab308); color: #0f172a; }
 
     .swipe-indicator {
       position: fixed; z-index: 9; pointer-events: none; display: none;
@@ -71,17 +86,33 @@
       border: 3px solid #38bdf8; box-shadow: 0 0 22px #38bdf8;
     }
 
+    .overlay-card {
+      position: fixed; inset: 0; z-index: 20; display: none; place-items: center;
+      background: rgba(2, 6, 23, .75); backdrop-filter: blur(4px);
+    }
+    .overlay-card.show { display: grid; }
+    .card-box {
+      width: min(90vw, 370px); padding: 20px; border-radius: 18px; text-align: center;
+      background: #0f172a; border: 1px solid rgba(250, 204, 21, .55);
+    }
+    .card-box h2 { margin: 0 0 8px; color: #facc15; font-size: 20px; }
+    .card-box p { margin: 0 0 14px; color: #cbd5e1; font-size: 13px; line-height: 1.5; }
+    .card-btn {
+      padding: 10px 16px; border: 0; border-radius: 10px; font-weight: 800; cursor: pointer;
+      background: #facc15; color: #0f172a; margin: 0 4px;
+    }
+
     .scoreboard {
-      position: fixed; left: 0; right: 0; bottom: 0; height: 58px; z-index: 12;
-      display: flex; align-items: center; justify-content: space-between; padding: 0 14px;
+      position: fixed; left: 0; right: 0; bottom: 0; height: 58px; z-index: 15;
+      display: flex; align-items: center; justify-content: space-between; padding: 0 12px;
       background: linear-gradient(90deg, #0f172a, #1e293b 50%, #0f172a);
       border-top: 2px solid #facc15;
     }
     .sb-team { display: flex; align-items: baseline; gap: 8px; }
-    .sb-name { font-weight: 900; color: #facc15; }
+    .sb-name { font-weight: 900; color: #facc15; font-size: 12px; }
     .sb-score { font-size: 20px; font-weight: 900; }
-    .sb-meta { display: flex; gap: 14px; font-size: 11px; color: #cbd5e1; }
-    .sb-balls { display: flex; gap: 5px; }
+    .sb-meta { display: flex; gap: 10px; font-size: 10px; color: #cbd5e1; }
+    .sb-balls { display: flex; gap: 4px; }
     .sb-ball {
       width: 20px; height: 20px; border-radius: 4px; font-size: 11px; font-weight: 800;
       display: grid; place-items: center; background: rgba(255,255,255,.14);
@@ -93,430 +124,491 @@
     <canvas id="scene"></canvas>
 
     <div class="hud-top">
-      <div class="mode-switch">
-        <button id="mode-bat" class="mode-btn active" type="button">BATTING</button>
-        <button id="mode-bowl" class="mode-btn" type="button">BOWLING</button>
+      <div class="bar-row">
+        <div class="pill-group">
+          <button id="mode-bat" class="pill-btn active" type="button">BATTING</button>
+          <button id="mode-bowl" class="pill-btn" type="button">BOWLING</button>
+          <button id="mode-chase" class="pill-btn" type="button">CHASE</button>
+        </div>
+        <select id="team-select" class="team-select" aria-label="Select Team">
+          <option value="BENSTOK">বেনস্টোক XI (লাল)</option>
+          <option value="BAWNA">বওনা XI (নীল)</option>
+        </select>
       </div>
+
+      <div class="pill-group">
+        <button id="lvl-normal" class="pill-btn active" type="button">NORMAL</button>
+        <button id="lvl-medium" class="pill-btn" type="button">MEDIUM</button>
+        <button id="lvl-hard" class="pill-btn" type="button">HARD</button>
+      </div>
+
+      <div id="chase-banner" class="chase-banner">
+        <span id="chase-target">TARGET: 14</span>
+        <span id="chase-need">NEED: 14 IN 6</span>
+        <span id="chase-rrr">RRR: 14.0</span>
+      </div>
+
       <div class="timing-wrap">
         <div id="timing-fill" class="timing-fill"></div>
         <span class="timing-label">IDEAL</span>
       </div>
-      <div id="toast-msg" class="toast-msg">BAT MODE: SWIPE TO HIT</div>
+      <div id="toast-msg" class="toast-msg">PRESS PLAY TO START OVER</div>
     </div>
 
     <div class="pitch-pad" id="pitch-pad">
       <div class="pitch-ring"></div>
       <div id="pitch-marker" class="pitch-marker"></div>
-      <button id="bowl-btn" class="bowl-btn" type="button">BOWL</button>
     </div>
 
+    <button id="action-btn" class="action-btn" type="button">PLAY</button>
     <div id="swipe-indicator" class="swipe-indicator"></div>
+
+    <div id="overlay-card" class="overlay-card">
+      <div class="card-box">
+        <h2 id="card-title">OVER COMPLETE</h2>
+        <p id="card-desc">Summary</p>
+        <button id="card-continue" class="card-btn" type="button">NEXT OVER</button>
+        <button id="card-reset" class="card-btn" type="button">NEW CHASE</button>
+      </div>
+    </div>
 
     <footer class="scoreboard">
       <div class="sb-team">
-        <span id="sb-role" class="sb-name">SBKV (BAT)</span>
+        <span id="sb-role" class="sb-name">বেনস্টোক XI (BAT)</span>
         <span id="sb-score" class="sb-score">0-0</span>
       </div>
       <div class="sb-meta">
         <div>OVERS <strong id="sb-overs">0.0</strong></div>
         <div>SPEED <strong id="sb-speed">0 KPH</strong></div>
+        <div>CRR <strong id="sb-crr">0.0</strong></div>
       </div>
       <div class="sb-balls" id="sb-balls"></div>
     </footer>
   </div>
 
   <script>
+    // Web Audio SFX
+    let audioCtx = null;
+    function playSfx(type) {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+        if (type === "hit") { osc.frequency.setValueAtTime(240, now); osc.frequency.exponentialRampToValueAtTime(75, now + 0.09); gain.gain.setValueAtTime(0.25, now); }
+        else if (type === "six") { osc.frequency.setValueAtTime(440, now); osc.frequency.exponentialRampToValueAtTime(880, now + 0.28); gain.gain.setValueAtTime(0.22, now); }
+        else if (type === "wicket") { osc.frequency.setValueAtTime(160, now); osc.frequency.exponentialRampToValueAtTime(45, now + 0.35); gain.gain.setValueAtTime(0.3, now); }
+        else { osc.frequency.setValueAtTime(320, now); gain.gain.setValueAtTime(0.08, now); }
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+        osc.start(now); osc.stop(now + 0.34);
+      } catch (_) {}
+    }
+
     const canvas = document.getElementById("scene");
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     renderer.setSize(innerWidth, innerHeight);
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.15;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x1b3b24);
-    scene.fog = new THREE.FogExp2(0x1b3b24, 0.006);
+    scene.background = new THREE.Color(0x0b132b);
+    scene.fog = new THREE.FogExp2(0x0b132b, 0.005);
 
-    const camera = new THREE.PerspectiveCamera(44, innerWidth / innerHeight, 0.1, 220);
-    const sceneEl = document.getElementById("game-root");
-
-    scene.add(new THREE.HemisphereLight(0xdff6ff, 0x1f4d2b, 0.95));
-    const sun = new THREE.DirectionalLight(0xfff4d6, 2.2);
+    const camera = new THREE.PerspectiveCamera(44, innerWidth / innerHeight, 0.1, 250);
+    scene.add(new THREE.HemisphereLight(0xdff6ff, 0x1f4d2b, 0.85));
+    const sun = new THREE.DirectionalLight(0xfff4d6, 1.8);
     sun.position.set(16, 28, 12);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
     scene.add(sun);
 
     function makeFieldTexture() {
-      const c = document.createElement("canvas");
-      c.width = c.height = 1024;
+      const c = document.createElement("canvas"); c.width = c.height = 1024;
       const ctx = c.getContext("2d");
-      for (let i = 0; i < 16; i++) {
-        ctx.fillStyle = i % 2 ? "#2f7d32" : "#266b2a";
-        ctx.fillRect(0, i * 64, 1024, 64);
-      }
-      ctx.strokeStyle = "rgba(255,255,255,0.45)";
-      ctx.lineWidth = 4;
+      for (let i = 0; i < 16; i++) { ctx.fillStyle = i % 2 ? "#2f7d32" : "#266b2a"; ctx.fillRect(0, i * 64, 1024, 64); }
+      ctx.strokeStyle = "rgba(255,255,255,0.45)"; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.arc(512, 512, 270, 0, Math.PI * 2); ctx.stroke();
       return new THREE.CanvasTexture(c);
     }
 
-        const outfield = new THREE.Mesh(
-      new THREE.CircleGeometry(46, 64),
-      new THREE.MeshStandardMaterial({ map: makeFieldTexture(), roughness: 0.85 })
-    );
-    outfield.rotation.x = -Math.PI / 2;
-    outfield.receiveShadow = true;
-    scene.add(outfield);
+    const outfield = new THREE.Mesh(new THREE.CircleGeometry(46, 64), new THREE.MeshStandardMaterial({ map: makeFieldTexture(), roughness: 0.85 }));
+    outfield.rotation.x = -Math.PI / 2; outfield.receiveShadow = true; scene.add(outfield);
 
-    // 👈 ঠিক এখানে সেকেন্ড কোড (গোল স্টেডিয়াম ও বাউন্ডারি রোপ) বসান
-    const rope = new THREE.Mesh(
-      new THREE.TorusGeometry(42, 0.14, 10, 96),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 })
-    );
-    rope.rotation.x = Math.PI / 2;
-    rope.position.y = 0.08;
-    scene.add(rope);
+    const rope = new THREE.Mesh(new THREE.TorusGeometry(42, 0.14, 10, 96), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+    rope.rotation.x = Math.PI / 2; rope.position.y = 0.08; scene.add(rope);
 
-    const stadiumWall = new THREE.Mesh(
-      new THREE.CylinderGeometry(48, 45, 7, 64, 1, true),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, side: THREE.DoubleSide, roughness: 0.85 })
-    );
-    stadiumWall.position.y = 3.5;
-    scene.add(stadiumWall);
+    const stadiumWall = new THREE.Mesh(new THREE.CylinderGeometry(48, 45, 7, 64, 1, true), new THREE.MeshStandardMaterial({ color: 0x1e293b, side: THREE.DoubleSide }));
+    stadiumWall.position.y = 3.5; scene.add(stadiumWall);
 
-    const upperTier = new THREE.Mesh(
-      new THREE.CylinderGeometry(54, 48, 6, 64, 1, true),
-      new THREE.MeshStandardMaterial({ color: 0x334155, side: THREE.DoubleSide, roughness: 0.8 })
-    );
-    upperTier.position.y = 9.5;
-    scene.add(upperTier);
+    function addFloodlight(x, z) {
+      const tower = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, 28, 10), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.6 }));
+      pole.position.y = 14; tower.add(pole);
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2.2, 0.6), new THREE.MeshBasicMaterial({ color: 0xfffde7 }));
+      panel.position.y = 28; panel.lookAt(0, 0, 0); tower.add(panel);
+      const light = new THREE.PointLight(0xfff4d6, 1.8, 95); light.position.set(0, 27, 0); tower.add(light);
+      tower.position.set(x, 0, z); scene.add(tower);
+    }
+    [[36,36],[-36,36],[36,-36],[-36,-36]].forEach(([x,z]) => addFloodlight(x,z));
 
-    const pitch = new THREE.Mesh(
-      new THREE.BoxGeometry(3.2, 0.06, 20.5),
-      new THREE.MeshStandardMaterial({ color: 0xc8a97e, roughness: 0.92 })
-    );
-    pitch.position.set(0, 0.02, 0);
-    pitch.receiveShadow = true;
-    scene.add(pitch);
+    const pitch = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.06, 20.5), new THREE.MeshStandardMaterial({ color: 0xc8a97e, roughness: 0.92 }));
+    pitch.position.set(0, 0.02, 0); pitch.receiveShadow = true; scene.add(pitch);
 
-    const ledMat = new THREE.MeshStandardMaterial({
-      color: 0x1e293b, emissive: 0x00e5ff, emissiveIntensity: 0.35, roughness: 0.3, metalness: 0.6
-    });
+    const ledMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: 0x00e5ff, emissiveIntensity: 0.35, metalness: 0.6 });
     const stumps = [];
     function createStumps(zPos) {
       const g = new THREE.Group();
       [-0.14, 0, 0.14].forEach((x) => {
         const s = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.72, 12), ledMat.clone());
-        s.position.set(x, 0.36, 0);
-        s.castShadow = true;
-        g.add(s);
-        stumps.push(s);
+        s.position.set(x, 0.36, 0); g.add(s); stumps.push(s);
       });
       const bail = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.035, 0.04), ledMat.clone());
-      bail.position.set(0, 0.73, 0);
-      g.add(bail);
-      stumps.push(bail);
-      g.position.set(0, 0, zPos);
-      scene.add(g);
+      bail.position.set(0, 0.73, 0); g.add(bail); stumps.push(bail);
+      g.position.set(0, 0, zPos); scene.add(g);
     }
-        const upperTier = new THREE.Mesh(
-      new THREE.CylinderGeometry(54, 48, 6, 64, 1, true),
-      new THREE.MeshStandardMaterial({ color: 0x334155, side: THREE.DoubleSide, roughness: 0.8 })
-    );
-    upperTier.position.y = 9.5;
-    scene.add(upperTier);
-
-    // 👈 ঠিক এখানে শেষটি (ফ্ল্যাডলাইট টাওয়ার) বসান
-    function addFloodlight(x, z) {
-      const tower = new THREE.Group();
-
-      const pole = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.35, 0.55, 28, 10),
-        new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.6, roughness: 0.4 })
-      );
-      pole.position.y = 14;
-      tower.add(pole);
-
-      const panel = new THREE.Mesh(
-        new THREE.BoxGeometry(5.5, 2.2, 0.6),
-        new THREE.MeshBasicMaterial({ color: 0xfffde7 })
-      );
-      panel.position.y = 28;
-      panel.lookAt(0, 0, 0);
-      tower.add(panel);
-
-      const light = new THREE.PointLight(0xfff4d6, 1.8, 95);
-      light.position.set(0, 27, 0);
-      tower.add(light);
-
-      tower.position.set(x, 0, z);
-      scene.add(tower);
-    }
-
-    addFloodlight(36, 36);
-    addFloodlight(-36, 36);
-    addFloodlight(36, -36);
-    addFloodlight(-36, -36);
-    createStumps(-9.2);
-    createStumps(9.2);
+    createStumps(-9.2); createStumps(9.2);
 
     function triggerLedFlash(colorHex = 0xff1744) {
-      stumps.forEach((m) => {
-        m.material.emissive.setHex(colorHex);
-        m.material.emissiveIntensity = 3.4;
-      });
-      setTimeout(() => {
-        stumps.forEach((m) => {
-          m.material.emissive.setHex(0x00e5ff);
-          m.material.emissiveIntensity = 0.35;
-        });
-      }, 900);
+      stumps.forEach((m) => { m.material.emissive.setHex(colorHex); m.material.emissiveIntensity = 3.5; });
+      setTimeout(() => stumps.forEach((m) => { m.material.emissive.setHex(0x00e5ff); m.material.emissiveIntensity = 0.35; }), 900);
     }
 
-    // Simple Batter & Bowler figures
-    function makeBatter(jerseyHex = 0x2563eb) {
-  const g = new THREE.Group();
+    function makePlayer(jerseyHex, withBat = false) {
+      const g = new THREE.Group();
+      const padMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc });
+      [-0.12, 0.12].forEach((x) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.72, 0.18), padMat);
+        leg.position.set(x, 0.36, 0); g.add(leg);
+      });
+      const jerseyMat = new THREE.MeshStandardMaterial({ color: jerseyHex });
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.62, 0.24), jerseyMat);
+      torso.position.y = 1.03; g.add(torso);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 14), new THREE.MeshStandardMaterial({ color: 0xe0ac69 }));
+      head.position.y = 1.52; g.add(head);
+      const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 14, 0, Math.PI * 2, 0, Math.PI * 0.65), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+      helmet.position.y = 1.55; g.add(helmet);
+      if (withBat) {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.56, 0.045), new THREE.MeshStandardMaterial({ color: 0xd9a066 }));
+        blade.position.set(-0.3, 0.78, 0.24); blade.rotation.x = 0.4; g.add(blade);
+      }
+      g.userData.jerseyMat = jerseyMat;
+      return g;
+    }
 
-  // পা ও ব্যাটিং প্যাড
-  const padMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
-  [-0.12, 0.12].forEach((x) => {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.72, 0.18), padMat);
-    leg.position.set(x, 0.36, 0);
-    leg.castShadow = true;
-    g.add(leg);
-  });
+    const TEAMS = {
+      BENSTOK: { name: "বেনস্টোক XI", color: 0xdc2626 },
+      BAWNA: { name: "বওনা XI", color: 0x2563eb }
+    };
+    let selectedTeam = "BENSTOK";
 
-  // শরীর (জার্সি)
-  const torso = new THREE.Mesh(
-    new THREE.BoxGeometry(0.46, 0.62, 0.24),
-    new THREE.MeshStandardMaterial({ color: jerseyHex, roughness: 0.6 })
-  );
-  torso.position.y = 1.03;
-  torso.castShadow = true;
-  g.add(torso);
+    const batter = makePlayer(TEAMS.BENSTOK.color, true); batter.position.set(0.45, 0, 8.3); scene.add(batter);
+    const bowler = makePlayer(TEAMS.BAWNA.color, false); bowler.position.set(-0.35, 0, -9.8); bowler.rotation.y = Math.PI; scene.add(bowler);
 
-  // মাথা (ত্বকের রঙ)
-  const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.16, 16, 16),
-    new THREE.MeshStandardMaterial({ color: 0xe0ac69, roughness: 0.5 })
-  );
-  head.position.y = 1.52;
-  g.add(head);
+    const fielderCoords = [[-14, -4], [14, -2], [-18, 12], [18, 12], [0, 24], [-11, 20], [11, 20]];
+    const fielders = fielderCoords.map(([x, z]) => {
+      const f = makePlayer(TEAMS.BAWNA.color, false); f.position.set(x, 0, z); scene.add(f); return f;
+    });
 
-  // হেলমেট ও সামনে গ্রিল
-  const helmet = new THREE.Mesh(
-    new THREE.SphereGeometry(0.18, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.65),
-    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25, metalness: 0.4 })
-  );
-  helmet.position.y = 1.55;
-  g.add(helmet);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 20), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.3 }));
+    ball.castShadow = true; scene.add(ball);
 
-  // কাঠের ব্যাট
-  const batGroup = new THREE.Group();
-  const blade = new THREE.Mesh(
-    new THREE.BoxGeometry(0.11, 0.56, 0.045),
-    new THREE.MeshStandardMaterial({ color: 0xd9a066, roughness: 0.7 })
-  );
-  blade.position.y = 0.28;
-  const handle = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.02, 0.02, 0.28, 8),
-    new THREE.MeshStandardMaterial({ color: 0x1e293b })
-  );
-  handle.position.y = 0.7;
-  batGroup.add(blade, handle);
-  batGroup.position.set(-0.3, 0.55, 0.2);
-  batGroup.rotation.x = 0.4;
-  g.add(batGroup);
+    // Ball Trail
+    const TRAIL_MAX = 22;
+    const trailPositions = new Float32Array(TRAIL_MAX * 3);
+    const trailGeo = new THREE.BufferGeometry();
+    trailGeo.setAttribute("position", new THREE.BufferAttribute(trailPositions, 3));
+    const trailLine = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.75 }));
+    scene.add(trailLine);
+    let trailPoints = [];
 
-  return g;
-}
-  const batter = makePlayer(0x2563eb);
-    batter.position.set(0.45, 0, 8.3);
-    scene.add(batter);
+    function resetTrail() {
+      trailPoints = [];
+      trailPositions.fill(0);
+      trailGeo.attributes.position.needsUpdate = true;
+    }
 
-    const bowler = makePlayer(0xfacc15);
-    bowler.position.set(-0.35, 0, -9.8);
-    scene.add(bowler);
+    // Match, Level & Modes
+    const LEVELS = {
+      NORMAL: { speedBase: 20, speedVar: 5, aiHitChance: 0.35, fielderSpeed: 8.2, swing: 0.4 },
+      MEDIUM: { speedBase: 24, speedVar: 6, aiHitChance: 0.55, fielderSpeed: 10.5, swing: 1.0 },
+      HARD:   { speedBase: 28, speedVar: 7.5, aiHitChance: 0.75, fielderSpeed: 13.0, swing: 1.8 }
+    };
+    let level = "NORMAL";
+    let mode = "BAT"; // "BAT" | "BOWL" | "CHASE"
+    let autoPlayActive = false;
+    let state = "IDLE";
+    let autoBowlTimer = null;
+    let ballVel = new THREE.Vector3(), pitchTarget = new THREE.Vector3(0, 0.05, 5.5);
+    let aiWillHit = false, shotLofted = false;
+    let overStats = { runs: 0, wkts: 0, fours: 0, sixes: 0 };
 
-    const ball = new THREE.Mesh(
-      new THREE.SphereGeometry(0.11, 20, 20),
-      new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 })
-    );
-    ball.castShadow = true;
-    scene.add(ball);
-
-    // Match State (Separate batting & bowling scorecards)
-    let mode = "BAT"; // "BAT" | "BOWL"
     const stats = {
       BAT: { runs: 0, wkts: 0, balls: 0 },
-      BOWL: { runs: 0, wkts: 0, balls: 0 }
+      BOWL: { runs: 0, wkts: 0, balls: 0 },
+      CHASE: { runs: 0, wkts: 0, balls: 0, target: 14, maxBalls: 6 }
     };
-    let state = "IDLE";
-    let ballVel = new THREE.Vector3();
-    let pitchTarget = new THREE.Vector3(0, 0.05, 5.5);
-    let aiWillHit = false;
 
-    const roleEl = document.getElementById("sb-role");
-    const scoreEl = document.getElementById("sb-score");
-    const oversEl = document.getElementById("sb-overs");
-    const speedEl = document.getElementById("sb-speed");
-    const ballsEl = document.getElementById("sb-balls");
-    const toastEl = document.getElementById("toast-msg");
-    const timingEl = document.getElementById("timing-fill");
-    const modeBatBtn = document.getElementById("mode-bat");
-    const modeBowlBtn = document.getElementById("mode-bowl");
+    const roleEl = document.getElementById("sb-role"), scoreEl = document.getElementById("sb-score");
+    const oversEl = document.getElementById("sb-overs"), speedEl = document.getElementById("sb-speed"), crrEl = document.getElementById("sb-crr");
+    const ballsEl = document.getElementById("sb-balls"), toastEl = document.getElementById("toast-msg"), timingEl = document.getElementById("timing-fill");
+    const pitchPad = document.getElementById("pitch-pad"), pitchMarker = document.getElementById("pitch-marker");
+    const actionBtn = document.getElementById("action-btn"), chaseBanner = document.getElementById("chase-banner");
+    const overlayCard = document.getElementById("overlay-card"), cardTitle = document.getElementById("card-title"), cardDesc = document.getElementById("card-desc");
 
-    function updateCameraForMode() {
-      if (mode === "BAT") {
-        camera.position.set(0, 12.5, 22);
-        camera.lookAt(0, 1.2, -3);
+    function applyTeamColors() {
+      const oppKey = selectedTeam === "BENSTOK" ? "BAWNA" : "BENSTOK";
+      const myColor = TEAMS[selectedTeam].color;
+      const oppColor = TEAMS[oppKey].color;
+      if (mode === "BOWL") {
+        bowler.userData.jerseyMat.color.setHex(myColor);
+        batter.userData.jerseyMat.color.setHex(oppColor);
+        fielders.forEach((f) => f.userData.jerseyMat.color.setHex(myColor));
       } else {
-        camera.position.set(0, 11.5, -21);
-        camera.lookAt(0, 1.2, 3);
+        batter.userData.jerseyMat.color.setHex(myColor);
+        bowler.userData.jerseyMat.color.setHex(oppColor);
+        fielders.forEach((f) => f.userData.jerseyMat.color.setHex(oppColor));
+      }
+    }
+
+    document.getElementById("team-select").addEventListener("change", (e) => {
+      selectedTeam = e.target.value;
+      applyTeamColors();
+      updateHud();
+    });
+
+    function setLevel(nextLevel) {
+      level = nextLevel;
+      ["normal", "medium", "hard"].forEach((k) => document.getElementById("lvl-" + k).classList.toggle("active", nextLevel.toLowerCase() === k));
+      toastEl.textContent = `LEVEL: ${nextLevel}`;
+    }
+    document.getElementById("lvl-normal").onclick = () => setLevel("NORMAL");
+    document.getElementById("lvl-medium").onclick = () => setLevel("MEDIUM");
+    document.getElementById("lvl-hard").onclick = () => setLevel("HARD");
+
+    function updateCamera() {
+      if (mode === "BOWL") { camera.position.set(0, 11.5, -21); camera.lookAt(0, 1.2, 3); }
+      else { camera.position.set(0, 12.5, 22); camera.lookAt(0, 1.2, -3); }
+    }
+
+    function updateHud() {
+      const s = stats[mode];
+      const tag = mode === "BOWL" ? "BOWL" : mode === "CHASE" ? "CHASE" : "BAT";
+      roleEl.textContent = `${TEAMS[selectedTeam].name} (${tag})`;
+      scoreEl.textContent = `${s.runs}-${s.wkts}`;
+      oversEl.textContent = `${Math.floor(s.balls / 6)}.${s.balls % 6}`;
+      crrEl.textContent = s.balls ? ((s.runs / s.balls) * 6).toFixed(1) : "0.0";
+      if (mode === "CHASE") {
+        const left = Math.max(0, s.maxBalls - s.balls);
+        const need = Math.max(0, s.target - s.runs);
+        document.getElementById("chase-target").textContent = `TARGET: ${s.target}`;
+        document.getElementById("chase-need").textContent = `NEED: ${need} IN ${left}`;
+        document.getElementById("chase-rrr").textContent = `RRR: ${left ? ((need / left) * 6).toFixed(1) : "0.0"}`;
       }
     }
 
     function setMode(nextMode) {
+      clearTimeout(autoBowlTimer);
+      autoPlayActive = false;
       mode = nextMode;
-      modeBatBtn.classList.toggle("active", mode === "BAT");
-      modeBowlBtn.classList.toggle("active", mode === "BOWL");
-      roleEl.textContent = mode === "BAT" ? "SBKV (BAT)" : "SBKV (BOWL)";
-      toastEl.textContent = mode === "BAT" ? "BAT MODE: SWIPE TO HIT" : "BOWL MODE: AIM & BOWL";
+      ["bat", "bowl", "chase"].forEach((k) => document.getElementById("mode-" + k).classList.toggle("active", nextMode.toLowerCase() === k));
+      chaseBanner.classList.toggle("show", mode === "CHASE");
+      pitchPad.classList.toggle("show", mode === "BOWL");
+      actionBtn.textContent = mode === "BOWL" ? "BOWL" : "PLAY";
+      actionBtn.classList.toggle("bowl", mode === "BOWL");
+      toastEl.textContent = mode === "BOWL" ? "AIM & PRESS BOWL" : "PRESS PLAY FOR AUTO-BOWL";
       ballsEl.innerHTML = "";
-      updateCameraForMode();
-      resetBall();
+      applyTeamColors(); updateCamera(); updateHud(); resetBall();
     }
 
-    modeBatBtn.addEventListener("click", () => setMode("BAT"));
-    modeBowlBtn.addEventListener("click", () => setMode("BOWL"));
+    document.getElementById("mode-bat").onclick = () => setMode("BAT");
+    document.getElementById("mode-bowl").onclick = () => setMode("BOWL");
+    document.getElementById("mode-chase").onclick = () => setMode("CHASE");
 
     function pushBallLog(label) {
-      const d = document.createElement("div");
-      d.className = "sb-ball";
-      d.textContent = label;
-      ballsEl.appendChild(d);
-      if (ballsEl.children.length > 6) ballsEl.removeChild(ballsEl.firstChild);
+      const d = document.createElement("div"); d.className = "sb-ball"; d.textContent = label;
+      ballsEl.appendChild(d); if (ballsEl.children.length > 6) ballsEl.removeChild(ballsEl.firstChild);
     }
 
     function resetBall() {
-      state = "IDLE";
-      aiWillHit = false;
-      ball.position.set(pitchTarget.x * 0.4, 2.2, -9.8);
-      ballVel.set(0, 0, 0);
+      state = "IDLE"; aiWillHit = false; shotLofted = false;
+      ball.position.set(pitchTarget.x * 0.4, 2.2, -9.8); ballVel.set(0, 0, 0);
+      resetTrail();
+      fielders.forEach((f, i) => f.position.set(fielderCoords[i][0], 0, fielderCoords[i][1]));
     }
-    updateCameraForMode();
-    resetBall();
 
-    // Pitch Pad
-    const pitchPad = document.getElementById("pitch-pad");
-    const pitchMarker = document.getElementById("pitch-marker");
+    function deliverBall() {
+      if (state !== "IDLE") return;
+      const cfg = LEVELS[level];
+      state = "BOWLING";
+      const speed = cfg.speedBase + Math.random() * cfg.speedVar;
+      const target = mode === "BOWL" ? pitchTarget : new THREE.Vector3((Math.random() - 0.5) * 1.4, 0.05, 6.2);
+      ballVel.copy(target.clone().sub(ball.position).normalize().multiplyScalar(speed));
+      ballVel.x += (Math.random() - 0.5) * cfg.swing;
+      aiWillHit = mode === "BOWL" && Math.random() < cfg.aiHitChance;
+      speedEl.textContent = `${Math.round(speed * 5.2)} KPH`;
+      toastEl.textContent = mode === "BOWL" ? "BALL DELIVERED!" : "SWIPE TO HIT!";
+      playSfx("bowl");
+    }
+
+    actionBtn.onclick = () => {
+      if (mode === "BOWL") { deliverBall(); return; }
+      autoPlayActive = true;
+      actionBtn.textContent = "AUTO ON";
+      deliverBall();
+    };
+
     pitchPad.addEventListener("pointermove", (e) => {
       if (e.buttons === 0 && e.pointerType === "mouse") return;
       const r = pitchPad.getBoundingClientRect();
       const nx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
       const ny = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
-      pitchMarker.style.transform = `translate(${nx * 36}px, ${ny * 36}px)`;
+      pitchMarker.style.transform = `translate(${nx * 34}px, ${ny * 34}px)`;
       pitchTarget.set(nx * 1.3, 0.05, 3 + (ny + 1) * 3.2);
     });
 
-    document.getElementById("bowl-btn").addEventListener("click", () => {
-      if (state !== "IDLE") return;
-      state = "BOWLING";
-      const speed = 22 + Math.random() * 6;
-      const target = mode === "BAT" ? new THREE.Vector3((Math.random() - 0.5) * 1.4, 0.05, 6.2) : pitchTarget;
-      const dir = target.clone().sub(ball.position).normalize().multiplyScalar(speed);
-      ballVel.copy(dir);
-      aiWillHit = mode === "BOWL" && Math.random() > 0.35;
-      speedEl.textContent = `${Math.round(speed * 5.2)} KPH`;
-      toastEl.textContent = mode === "BAT" ? "SWIPE NOW!" : "BALL DELIVERED!";
-    });
-
-    // Swipe-to-Hit in BAT mode
     let swipeStart = null;
     const indicator = document.getElementById("swipe-indicator");
     canvas.addEventListener("pointerdown", (e) => {
-      if (mode !== "BAT") return;
-      if (e.target.closest(".pitch-pad, .bowl-btn, .scoreboard, .mode-switch")) return;
+      if (mode === "BOWL" || e.target.closest(".hud-top, .action-btn, .scoreboard")) return;
       swipeStart = { x: e.clientX, y: e.clientY, t: performance.now() };
-      indicator.style.display = "block";
-      indicator.style.left = `${e.clientX}px`;
-      indicator.style.top = `${e.clientY}px`;
+      indicator.style.display = "block"; indicator.style.left = `${e.clientX}px`; indicator.style.top = `${e.clientY}px`;
     });
 
     canvas.addEventListener("pointerup", (e) => {
       if (!swipeStart) return;
       indicator.style.display = "none";
-      const dx = e.clientX - swipeStart.x;
-      const dy = e.clientY - swipeStart.y;
+      const dx = e.clientX - swipeStart.x, dy = e.clientY - swipeStart.y;
       const dt = Math.max(60, performance.now() - swipeStart.t);
       swipeStart = null;
-
-      if (mode !== "BAT" || state !== "BOWLING" || Math.hypot(dx, dy) < 24) return;
-      if (ball.position.z > 5.0 && ball.position.z < 10.2) {
-        const power = Math.min(34, Math.max(14, (Math.hypot(dx, dy) / dt) * 18));
-        const loft = dy < -35 ? 11.5 : 4.2;
-        ballVel.set((dx / 120) * 16, loft, -power);
+      if (state !== "BOWLING" || Math.hypot(dx, dy) < 22) return;
+      if (ball.position.z > 4.6 && ball.position.z < 10.4) {
+        const power = Math.min(35, Math.max(15, (Math.hypot(dx, dy) / dt) * 19));
+        shotLofted = dy < -32;
+        ballVel.set((dx / 110) * 18, shotLofted ? 12.5 : 4.5, -power);
         state = "HIT";
         const timingPct = Math.max(15, Math.min(100, 100 - Math.abs(ball.position.z - 8.4) * 28));
         timingEl.style.width = `${timingPct}%`;
-        toastEl.textContent = loft > 8 ? "LOFTED SHOT!" : "CRISP DRIVE!";
+        const shotName = shotLofted ? "LOFTED SHOT" : dx > 35 ? "OFF DRIVE" : dx < -35 ? "LEG GLANCE" : "STRAIGHT DRIVE";
+        toastEl.textContent = `${shotName}!`;
+        playSfx("hit");
       }
     });
+
+    function showSummaryCard(title, extraText) {
+      autoPlayActive = false;
+      actionBtn.textContent = "PLAY";
+      cardTitle.textContent = title;
+      cardDesc.textContent = `${extraText} | Over: ${overStats.runs} Runs, ${overStats.wkts} Wkts, 4s: ${overStats.fours}, 6s: ${overStats.sixes}`;
+      overlayCard.classList.add("show");
+    }
+
+    function finishBall(label, runsAdd, wktAdd, msg) {
+      const s = stats[mode];
+      s.runs += runsAdd; s.wkts += wktAdd; s.balls++;
+      overStats.runs += runsAdd; overStats.wkts += wktAdd;
+      if (runsAdd === 4) overStats.fours++;
+      if (runsAdd === 6) overStats.sixes++;
+      pushBallLog(label);
+      toastEl.textContent = msg;
+      updateHud();
+      resetBall();
+
+      if (mode === "CHASE" && s.runs >= s.target) {
+        showSummaryCard("CHASE WON!", `Target ${s.target} achieved in ${s.balls} balls.`); return;
+      }
+      if (mode === "CHASE" && s.balls >= s.maxBalls) {
+        showSummaryCard(s.runs >= s.target ? "CHASE WON!" : "CHASE FAILED", `Scored ${s.runs}/${s.wkts} vs ${s.target}.`); return;
+      }
+      if (s.balls % 6 === 0) {
+        showSummaryCard("OVER COMPLETE", `Total: ${s.runs}-${s.wkts} (${s.balls / 6} ov).`);
+        overStats = { runs: 0, wkts: 0, fours: 0, sixes: 0 }; return;
+      }
+      if (autoPlayActive && mode !== "BOWL") {
+        autoBowlTimer = setTimeout(deliverBall, 1200);
+      }
+    }
+
+    document.getElementById("card-continue").onclick = () => {
+      overlayCard.classList.remove("show");
+      overStats = { runs: 0, wkts: 0, fours: 0, sixes: 0 };
+      if (mode !== "BOWL") { autoPlayActive = true; actionBtn.textContent = "AUTO ON"; deliverBall(); }
+    };
+    document.getElementById("card-reset").onclick = () => {
+      overlayCard.classList.remove("show");
+      overStats = { runs: 0, wkts: 0, fours: 0, sixes: 0 };
+      stats.CHASE = { runs: 0, wkts: 0, balls: 0, target: 12 + Math.floor(Math.random() * 13), maxBalls: 6 };
+      ballsEl.innerHTML = ""; updateHud(); resetBall();
+    };
 
     const clock = new THREE.Clock();
     function animate() {
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.033);
-      const s = stats[mode];
+      const cfg = LEVELS[level];
 
       if (state === "BOWLING" && mode === "BOWL" && aiWillHit && ball.position.z > 7.4 && ball.position.z < 9.2) {
-        aiWillHit = false;
-        const dir = (Math.random() - 0.5) * 22;
-        ballVel.set(dir, 5 + Math.random() * 7, -18 - Math.random() * 10);
-        state = "HIT";
-        toastEl.textContent = "BATSMAN HIT IT!";
+        aiWillHit = false; shotLofted = Math.random() > 0.55;
+        ballVel.set((Math.random() - 0.5) * 24, shotLofted ? 11.5 : 4.2, -19 - Math.random() * 9);
+        state = "HIT"; toastEl.textContent = "AI BATSMAN HIT!"; playSfx("hit");
       }
 
       if (state === "BOWLING" || state === "HIT") {
         ballVel.y -= 9.81 * dt;
         ball.position.addScaledVector(ballVel, dt);
-        if (ball.position.y <= 0.11) {
-          ball.position.y = 0.11;
-          ballVel.y = Math.abs(ballVel.y) * 0.62;
+        if (ball.position.y <= 0.12) { ball.position.y = 0.12; ballVel.y = Math.abs(ballVel.y) * 0.62; }
+
+        trailPoints.push(ball.position.clone());
+        if (trailPoints.length > TRAIL_MAX) trailPoints.shift();
+        for (let i = 0; i < TRAIL_MAX; i++) {
+          const p = trailPoints[i] || ball.position;
+          trailPositions[i * 3] = p.x; trailPositions[i * 3 + 1] = p.y; trailPositions[i * 3 + 2] = p.z;
+        }
+        trailGeo.attributes.position.needsUpdate = true;
+
+        if (state === "HIT" && shotLofted) {
+          let caught = false;
+          fielders.forEach((f) => {
+            const dx = ball.position.x - f.position.x, dz = ball.position.z - f.position.z;
+            const dist = Math.hypot(dx, dz);
+            if (dist > 0.5) { f.position.x += (dx / dist) * cfg.fielderSpeed * dt; f.position.z += (dz / dist) * cfg.fielderSpeed * dt; }
+            if (dist < 1.35 && ball.position.y < 2.5) caught = true;
+          });
+          if (caught) {
+            triggerLedFlash(0xff1744); playSfx("wicket");
+            finishBall("C", 0, 1, "CAUGHT OUT! LED FLASH");
+          }
         }
 
-        if (Math.abs(ball.position.z - 9.2) < 0.35 && Math.abs(ball.position.x) < 0.45 && ball.position.y < 0.8) {
-          s.wkts++; s.balls++;
-          triggerLedFlash(0xff1744);
-          pushBallLog("W");
-          toastEl.textContent = mode === "BOWL" ? "WICKET! LED FLASH" : "BOWLED! LED FLASH";
-          resetBall();
-        } else if (ball.position.length() > 38) {
+        if (state !== "IDLE" && Math.abs(ball.position.z - 9.2) < 0.35 && Math.abs(ball.position.x) < 0.45 && ball.position.y < 0.8) {
+          triggerLedFlash(0xff1744); playSfx("wicket");
+          finishBall("W", 0, 1, "CLEAN BOWLED! LED FLASH");
+        } else if (state !== "IDLE" && ball.position.length() > 38) {
           const isSix = ball.position.y > 2.2;
           const r = state === "HIT" ? (isSix ? 6 : 4) : 0;
-          s.runs += r; s.balls++;
-          if (r === 6) triggerLedFlash(0x00ff88);
-          pushBallLog(r ? String(r) : ".");
-          toastEl.textContent = r === 6 ? "SIX!" : r === 4 ? "FOUR!" : "DOT BALL";
-          resetBall();
+          if (r === 6) { triggerLedFlash(0x00ff88); playSfx("six"); }
+          finishBall(r ? String(r) : ".", r, 0, r === 6 ? "SIX!" : r === 4 ? "FOUR!" : "DOT BALL");
         }
       }
 
-      scoreEl.textContent = `${s.runs}-${s.wkts}`;
-      oversEl.textContent = `${Math.floor(s.balls / 6)}.${s.balls % 6}`;
+      if (state === "HIT" && mode !== "BOWL") {
+        camera.position.lerp(new THREE.Vector3(ball.position.x * 0.35, 13.5, 23.5), 0.05);
+        camera.lookAt(ball.position.x * 0.4, 1.0, ball.position.z * 0.2);
+      } else {
+        updateCamera();
+      }
+
       renderer.render(scene, camera);
     }
-    animate();
+    applyTeamColors(); updateCamera(); updateHud(); resetBall(); animate();
 
     addEventListener("resize", () => {
-      camera.aspect = innerWidth / innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(innerWidth, innerHeight);
+      camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
     });
   </script>
 </body>
 </html>
 
+
+    
