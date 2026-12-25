@@ -163,13 +163,36 @@
       return new THREE.CanvasTexture(c);
     }
 
-    const outfield = new THREE.Mesh(
+        const outfield = new THREE.Mesh(
       new THREE.CircleGeometry(46, 64),
       new THREE.MeshStandardMaterial({ map: makeFieldTexture(), roughness: 0.85 })
     );
     outfield.rotation.x = -Math.PI / 2;
     outfield.receiveShadow = true;
     scene.add(outfield);
+
+    // 👈 ঠিক এখানে সেকেন্ড কোড (গোল স্টেডিয়াম ও বাউন্ডারি রোপ) বসান
+    const rope = new THREE.Mesh(
+      new THREE.TorusGeometry(42, 0.14, 10, 96),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 })
+    );
+    rope.rotation.x = Math.PI / 2;
+    rope.position.y = 0.08;
+    scene.add(rope);
+
+    const stadiumWall = new THREE.Mesh(
+      new THREE.CylinderGeometry(48, 45, 7, 64, 1, true),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, side: THREE.DoubleSide, roughness: 0.85 })
+    );
+    stadiumWall.position.y = 3.5;
+    scene.add(stadiumWall);
+
+    const upperTier = new THREE.Mesh(
+      new THREE.CylinderGeometry(54, 48, 6, 64, 1, true),
+      new THREE.MeshStandardMaterial({ color: 0x334155, side: THREE.DoubleSide, roughness: 0.8 })
+    );
+    upperTier.position.y = 9.5;
+    scene.add(upperTier);
 
     const pitch = new THREE.Mesh(
       new THREE.BoxGeometry(3.2, 0.06, 20.5),
@@ -199,6 +222,44 @@
       g.position.set(0, 0, zPos);
       scene.add(g);
     }
+        const upperTier = new THREE.Mesh(
+      new THREE.CylinderGeometry(54, 48, 6, 64, 1, true),
+      new THREE.MeshStandardMaterial({ color: 0x334155, side: THREE.DoubleSide, roughness: 0.8 })
+    );
+    upperTier.position.y = 9.5;
+    scene.add(upperTier);
+
+    // 👈 ঠিক এখানে শেষটি (ফ্ল্যাডলাইট টাওয়ার) বসান
+    function addFloodlight(x, z) {
+      const tower = new THREE.Group();
+
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.35, 0.55, 28, 10),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.6, roughness: 0.4 })
+      );
+      pole.position.y = 14;
+      tower.add(pole);
+
+      const panel = new THREE.Mesh(
+        new THREE.BoxGeometry(5.5, 2.2, 0.6),
+        new THREE.MeshBasicMaterial({ color: 0xfffde7 })
+      );
+      panel.position.y = 28;
+      panel.lookAt(0, 0, 0);
+      tower.add(panel);
+
+      const light = new THREE.PointLight(0xfff4d6, 1.8, 95);
+      light.position.set(0, 27, 0);
+      tower.add(light);
+
+      tower.position.set(x, 0, z);
+      scene.add(tower);
+    }
+
+    addFloodlight(36, 36);
+    addFloodlight(-36, 36);
+    addFloodlight(36, -36);
+    addFloodlight(-36, -36);
     createStumps(-9.2);
     createStumps(9.2);
 
@@ -216,17 +277,63 @@
     }
 
     // Simple Batter & Bowler figures
-    function makePlayer(jerseyHex) {
-      const g = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.85, 6, 12), new THREE.MeshStandardMaterial({ color: jerseyHex }));
-      body.position.y = 0.9;
-      body.castShadow = true;
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), new THREE.MeshStandardMaterial({ color: 0xf1c27d }));
-      head.position.y = 1.62;
-      g.add(body, head);
-      return g;
-    }
-    const batter = makePlayer(0x2563eb);
+    function makeBatter(jerseyHex = 0x2563eb) {
+  const g = new THREE.Group();
+
+  // পা ও ব্যাটিং প্যাড
+  const padMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
+  [-0.12, 0.12].forEach((x) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.72, 0.18), padMat);
+    leg.position.set(x, 0.36, 0);
+    leg.castShadow = true;
+    g.add(leg);
+  });
+
+  // শরীর (জার্সি)
+  const torso = new THREE.Mesh(
+    new THREE.BoxGeometry(0.46, 0.62, 0.24),
+    new THREE.MeshStandardMaterial({ color: jerseyHex, roughness: 0.6 })
+  );
+  torso.position.y = 1.03;
+  torso.castShadow = true;
+  g.add(torso);
+
+  // মাথা (ত্বকের রঙ)
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.16, 16, 16),
+    new THREE.MeshStandardMaterial({ color: 0xe0ac69, roughness: 0.5 })
+  );
+  head.position.y = 1.52;
+  g.add(head);
+
+  // হেলমেট ও সামনে গ্রিল
+  const helmet = new THREE.Mesh(
+    new THREE.SphereGeometry(0.18, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.65),
+    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25, metalness: 0.4 })
+  );
+  helmet.position.y = 1.55;
+  g.add(helmet);
+
+  // কাঠের ব্যাট
+  const batGroup = new THREE.Group();
+  const blade = new THREE.Mesh(
+    new THREE.BoxGeometry(0.11, 0.56, 0.045),
+    new THREE.MeshStandardMaterial({ color: 0xd9a066, roughness: 0.7 })
+  );
+  blade.position.y = 0.28;
+  const handle = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.02, 0.02, 0.28, 8),
+    new THREE.MeshStandardMaterial({ color: 0x1e293b })
+  );
+  handle.position.y = 0.7;
+  batGroup.add(blade, handle);
+  batGroup.position.set(-0.3, 0.55, 0.2);
+  batGroup.rotation.x = 0.4;
+  g.add(batGroup);
+
+  return g;
+}
+  const batter = makePlayer(0x2563eb);
     batter.position.set(0.45, 0, 8.3);
     scene.add(batter);
 
