@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>SBKV Cricket Game</title>
+  <meta name="description" content="SBKV Cricket Game - ফ্রি 3D ওয়েব ক্রিকেট গেম, কাস্টম প্লেয়ার পাওয়ার, রিপ্লে ক্যামেরা ও সাউন্ডসহ।" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { overflow: hidden; background: #060e1a; color: #f8fafc; font-family: system-ui, sans-serif; touch-action: manipulation; }
+    .hud {
+      position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+      display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;
+      background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(250, 204, 21, 0.5);
+      padding: 7px 14px; border-radius: 14px; font-weight: 700; font-size: 12px; z-index: 20;
+      max-width: 82vw;
+    }
+    .banner {
+      position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+      background: rgba(185, 28, 28, 0.92); padding: 5px 14px; border-radius: 8px;
+      font-size: 13px; font-weight: 700; z-index: 20; white-space: nowrap;
+    }
+    .replay-badge {
+      position: fixed; top: 102px; left: 50%; transform: translateX(-50%);
+      background: #facc15; color: #0f172a; padding: 4px 12px; border-radius: 999px;
+      font-size: 12px; font-weight: 900; z-index: 25; display: none;
+    }
+    .replay-badge.show { display: block; }
+    .top-btns { position: fixed; top: 10px; right: 10px; z-index: 30; display: flex; gap: 6px; }
+    .mini-btn {
+      background: #eab308; color: #0f172a; border: none; border-radius: 10px;
+      padding: 8px 10px; font-weight: 800; font-size: 12px; cursor: pointer;
+    }
+    .panel {
+      position: fixed; top: 50px; right: 10px; width: 278px; max-height: 72vh; overflow-y: auto;
+      background: rgba(15, 23, 42, 0.97); border: 1px solid #334155; border-radius: 12px;
+      padding: 12px; z-index: 30; display: none; flex-direction: column; gap: 8px; font-size: 12px;
+    }
+    .panel.open { display: flex; }
+    .cfg-box { background: #0f172a; border: 1px solid #334155; padding: 8px; border-radius: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .cfg-box label { display: flex; flex-direction: column; gap: 3px; color: #cbd5e1; }
+    .player-card { background: #1e293b; padding: 8px; border-radius: 8px; display: flex; flex-direction: column; gap: 5px; }
+    .player-card input, .cfg-box input {
+      width: 100%; background: #020617; color: #fff; border: 1px solid #475569; border-radius: 5px; padding: 4px 6px; font-size: 12px;
+    }
+    .stats-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; }
+    .controls {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      display: flex; flex-direction: column; gap: 8px; align-items: center; z-index: 20; width: 96%; max-width: 540px;
+    }
+    .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    button, select {
+      border: none; border-radius: 10px; padding: 10px 12px; font-size: 13px; font-weight: 700; color: #fff; cursor: pointer;
+    }
+    select { background: #1e293b; border: 1px solid #475569; }
+    .bowl-btn { background: #2563eb; }
+    .dir-btn { background: #334155; }
+    .dir-btn.active { background: #f59e0b; color: #0f172a; }
+    .hit-btn { background: #16a34a; padding: 12px 22px; font-size: 15px; }
+    .replay-btn { background: #7c3aed; }
+    .reset-btn { background: #7f1d1d; }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div><span id="hudBatter">-</span></div>
+    <div>রান: <span id="runs">0</span>/<span id="wkts">0</span></div>
+    <div>ওভার: <span id="overs">0.0</span>/<span id="maxOversHud">2</span></div>
+    <div>টার্গেট: <span id="targetHud">25</span></div>
+    <div>RRR: <span id="rrrHud">-</span></div>
+  </div>
+  <div class="banner" id="msg">SBKV Cricket Game-এ স্বাগতম! বোলিং চাপুন</div>
+  <div class="replay-badge" id="replayBadge">INSTANT REPLAY (0.45x)</div>
+
+  <div class="top-btns">
+    <button class="mini-btn" id="soundBtn">SFX: ON</button>
+    <button class="mini-btn" id="togglePanel">সেটিংস ও রোস্টার</button>
+  </div>
+
+  <div class="panel" id="rosterPanel">
+    <div class="cfg-box">
+      <label>মোট ওভার <input id="cfgOvers" type="number" min="1" max="20" value="2" /></label>
+      <label>টার্গেট রান <input id="cfgTarget" type="number" min="5" max="300" value="25" /></label>
+    </div>
+    <button id="applyMatchBtn" style="background:#0284c7;">ম্যাচ সেটিংস চালু করুন</button>
+    <div id="rosterCards"></div>
+  </div>
+
+  <div class="controls">
+    <div class="row">
+      <select id="bowlType">
+        <option value="fast">Fast</option>
+        <option value="yorker">Yorker</option>
+        <option value="spin">Spin</option>
+      </select>
+      <button class="bowl-btn" id="bowlBtn">বোলিং</button>
+      <button class="dir-btn" data-dir="-1">Leg</button>
+      <button class="dir-btn active" data-dir="0">Straight</button>
+      <button class="dir-btn" data-dir="1">Off</button>
+    </div>
+    <div class="row">
+      <button class="hit-btn" id="hitBtn">শট (Space)</button>
+      <button class="replay-btn" id="replayBtn">রিপ্লে</button>
+      <button class="reset-btn" id="resetBtn">রিসেট</button>
+    </div>
+  </div>
+
+  <script type="importmap">
+    { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+
+    let audioCtx = null;
+    let sfxEnabled = true;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    function playSound(kind) {
+      if (!sfxEnabled) return;
+      ensureAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      const presets = {
+        bat:  ["triangle", 520, 110, 0.11, 0.35],
+        six:  ["sine",     440, 880, 0.32, 0.22],
+        out:  ["sawtooth", 220,  65, 0.38, 0.25],
+        bowl: ["sine",     170,  95, 0.09, 0.12]
+      };
+      const [type, f1, f2, dur, vol] = presets[kind] || presets.bat;
+      osc.type = type;
+      osc.frequency.setValueAtTime(f1, now);
+      osc.frequency.exponentialRampToValueAtTime(f2, now + dur);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur + 0.02);
+      osc.start(now); osc.stop(now + dur + 0.03);
+    }
+
+    document.getElementById("soundBtn").addEventListener("click", () => {
+      sfxEnabled = !sfxEnabled;
+      document.getElementById("soundBtn").textContent = sfxEnabled ? "SFX: ON" : "SFX: OFF";
+    });
+
+    const ROSTER = [
+      { name: "Tamim", batPower: 88, timing: 86, bowlPower: 40 },
+      { name: "Shakib", batPower: 84, timing: 90, bowlPower: 88 },
+      { name: "Litton", batPower: 86, timing: 82, bowlPower: 35 },
+      { name: "Taskin", batPower: 55, timing: 60, bowlPower: 94 },
+      { name: "Mustafiz", batPower: 50, timing: 58, bowlPower: 92 }
+    ];
+
+    let maxOvers = 2, targetRuns = 25, batterIdx = 0, bowlerIdx = 3, shotDir = 0;
+
+    const rosterCards = document.getElementById("rosterCards");
+    function renderPanel() {
+      rosterCards.innerHTML = "<strong>প্লেয়ার নাম ও পাওয়ার (১-১০০)</strong>";
+      ROSTER.forEach((p, i) => {
+        const card = document.createElement("div");
+        card.className = "player-card";
+        card.innerHTML = `
+          <input data-i="${i}" data-f="name" value="${p.name}" placeholder="নাম" />
+          <div class="stats-row">
+            <input data-i="${i}" data-f="batPower" type="number" min="1" max="100" value="${p.batPower}" />
+            <input data-i="${i}" data-f="timing" type="number" min="1" max="100" value="${p.timing}" />
+            <input data-i="${i}" data-f="bowlPower" type="number" min="1" max="100" value="${p.bowlPower}" />
+          </div>
+        `;
+        rosterCards.appendChild(card);
+      });
+      rosterCards.querySelectorAll("input").forEach(inp => {
+        inp.addEventListener("input", (e) => {
+          const i = Number(e.target.dataset.i);
+          const f = e.target.dataset.f;
+          ROSTER[i][f] = f === "name" ? e.target.value : Math.max(1, Math.min(100, Number(e.target.value) || 50));
+          updateHud();
+        });
+      });
+    }
+    renderPanel();
+
+    const panel = document.getElementById("rosterPanel");
+    document.getElementById("togglePanel").addEventListener("click", () => panel.classList.toggle("open"));
+    document.querySelectorAll(".dir-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".dir-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        shotDir = Number(btn.dataset.dir);
+      });
+    });
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x071324);
+    scene.fog = new THREE.FogExp2(0x071324, 0.008);
+
+    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 260);
+    camera.position.set(0, 8.5, 21);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x14532d, 1.15));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+    sun.position.set(16, 28, 16);
+    scene.add(sun);
+
+    const crowdGeo = new THREE.BoxGeometry(0.7, 0.9, 0.7);
+    const crowdColors = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xa855f7, 0xf97316];
+    const crowdGroup = new THREE.Group();
+    for (let ring = 0; ring < 3; ring++) {
+      const r = 40.5 + ring * 2.1;
+      for (let i = 0; i < 64; i++) {
+        const a = (i / 64) * Math.PI * 2;
+        const fan = new THREE.Mesh(crowdGeo, new THREE.MeshStandardMaterial({ color: crowdColors[(i + ring) % crowdColors.length] }));
+        fan.position.set(Math.cos(a) * r, 2.2 + ring * 1.9, Math.sin(a) * r);
+        fan.lookAt(0, fan.position.y, 0);
+        crowdGroup.add(fan);
+      }
+    }
+    scene.add(crowdGroup);
+
+    const field = new THREE.Mesh(new THREE.CircleGeometry(39, 48), new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.9 }));
+    field.rotation.x = -Math.PI / 2;
+    scene.add(field);
+
+    const boundary = new THREE.Mesh(new THREE.RingGeometry(35.2, 35.8, 48), new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide }));
+    boundary.rotation.x = -Math.PI / 2;
+    boundary.position.y = 0.04;
+    scene.add(boundary);
+
+    const pitch = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.08, 18), new THREE.MeshStandardMaterial({ color: 0xd6b47c }));
+    pitch.position.y = 0.04;
+    scene.add(pitch);
+
+    function makeStumps(zPos) {
+      const mat = new THREE.MeshStandardMaterial({ color: 0xf8fafc });
+      [-0.22, 0, 0.22].forEach(x => {
+        const s = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.9, 10), mat);
+        s.position.set(x, 0.45, zPos);
+        scene.add(s);
+      });
+    }
+    makeStumps(7.5);
+    makeStumps(-7.5);
+
+    const batter = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.9, 6, 12), new THREE.MeshStandardMaterial({ color: 0x0284c7 }));
+    body.position.set(0.95, 1.0, 7.6);
+    batter.add(body);
+    const batPivot = new THREE.Group();
+    batPivot.position.set(0.55, 1.15, 7.1);
+    const bat = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.1, 0.22), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+    bat.position.set(0, -0.35, 0);
+    batPivot.add(bat);
+    batter.add(batPivot);
+    scene.add(batter);
+
+    const fielderCoords = [[-14, 2], [14, 2], [-18, -10], [18, -10], [0, -23], [-10, 14]];
+    const fielders = fielderCoords.map(([x, z]) => {
+      const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.85, 6, 10), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+      f.position.set(x, 0.95, z);
+      scene.add(f);
+      return f;
+    });
+
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 16), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+    scene.add(ball);
+
+    let runs = 0, wkts = 0, balls = 0;
+    let state = "IDLE";
+    let vel = new THREE.Vector3();
+    let spinCurve = 0, swingTimer = 0, crowdBounce = 0;
+    let currentBallFrames = [], lastReplayFrames = [], replayIndex = 0, replaySubStep = 0;
+
+    const runsEl = document.getElementById("runs");
+    const wktsEl = document.getElementById("wkts");
+    const oversEl = document.getElementById("overs");
+    const maxOversHud = document.getElementById("maxOversHud");
+    const targetHud = document.getElementById("targetHud");
+    const rrrHud = document.getElementById("rrrHud");
+    const msgEl = document.getElementById("msg");
+    const replayBadge = document.getElementById("replayBadge");
+
+    function updateHud() {
+      const totalBalls = maxOvers * 6;
+      const remBalls = Math.max(0, totalBalls - balls);
+      const need = Math.max(0, targetRuns - runs);
+      document.getElementById("hudBatter").textContent = ROSTER[batterIdx].name;
+      runsEl.textContent = runs;
+      wktsEl.textContent = wkts;
+      oversEl.textContent = `${Math.floor(balls / 6)}.${balls % 6}`;
+      maxOversHud.textContent = maxOvers;
+      targetHud.textContent = targetRuns;
+      rrrHud.textContent = remBalls > 0 ? ((need / remBalls) * 6).toFixed(1) : "-";
+    }
+
+    function checkMatchEnd() {
+      const totalBalls = maxOvers * 6;
+      if (runs >= targetRuns) { state = "ENDED"; msgEl.textContent = `জয়! ${balls} বলে ${targetRuns} রান সম্পন্ন!`; return true; }
+      if (balls >= totalBalls || wkts >= ROSTER.length) { state = "ENDED"; msgEl.textContent = `ম্যাচ শেষ! ${targetRuns - runs} রানে পরাজয়।`; return true; }
+      return false;
+    }
+
+    function startReplay(triggerAuto = false) {
+      if (state === "REPLAY" || lastReplayFrames.length < 4) return;
+      if (triggerAuto && Math.random() > 0.75) return;
+      state = "REPLAY"; replayIndex = 0; replaySubStep = 0;
+      replayBadge.classList.add("show");
+    }
+
+    function bowlBall() {
+      if (state !== "IDLE") return;
+      const type = document.getElementById("bowlType").value;
+      const bowler = ROSTER[bowlerIdx];
+      const pf = bowler.bowlPower / 100;
+      state = "BOWLING";
+      currentBallFrames = [];
+      ball.position.set((Math.random() - 0.5) * 0.6, 2.1, -8.2);
+      if (type === "fast") { vel.set((Math.random() - 0.5) * 0.04, 0.02, 0.30 + pf * 0.14); spinCurve = 0; }
+      else if (type === "yorker") { vel.set((Math.random() - 0.5) * 0.03, -0.09, 0.32 + pf * 0.12); spinCurve = 0; }
+      else { vel.set((Math.random() - 0.5) * 0.06, 0.08, 0.22 + pf * 0.08); spinCurve = (Math.random() > 0.5 ? 1 : -1) * (0.0022 + pf * 0.0015); }
+      playSound("bowl");
+      msgEl.textContent = `${bowler.name} (${type.toUpperCase()}) বল করছেন!`;
+    }
+
+    function hitBall() {
+      swingTimer = 14;
+      if (state !== "BOWLING") return;
+      const st = ROSTER[batterIdx];
+      const timingWindow = 1.6 + (st.timing / 100) * 1.1;
+      if (Math.abs(ball.position.z - 6.9) < timingWindow) {
+        state = "HIT";
+        const power = 0.42 + (st.batPower / 100) * 0.38;
+        const isSix = Math.abs(ball.position.z - 6.9) < 0.95 && st.batPower >= 65;
+        vel.set(shotDir * power * 0.72 + (Math.random() - 0.5) * 0.14, isSix ? 0.34 : 0.16, -power);
+        spinCurve = 0;
+        playSound("bat");
+        msgEl.textContent = isSix ? `${st.name}-এর ছক্কা!` : "শট খেলা হয়েছে!";
+      } else {
+        msgEl.textContent = "মিস টাইমিং!";
+      }
+    }
+
+    function resetGame() {
+      runs = 0; wkts = 0; balls = 0; batterIdx = 0; bowlerIdx = 3; state = "IDLE";
+      replayBadge.classList.remove("show");
+      ball.position.set(0, 0.2, 6.8); vel.set(0, 0, 0);
+      msgEl.textContent = "নতুন ম্যাচ শুরু! বোলিং চাপুন";
+      updateHud();
+    }
+
+    document.getElementById("applyMatchBtn").addEventListener("click", () => {
+      maxOvers = Math.max(1, Math.min(20, Number(document.getElementById("cfgOvers").value) || 2));
+      targetRuns = Math.max(5, Math.min(300, Number(document.getElementById("cfgTarget").value) || 25));
+      resetGame();
+      panel.classList.remove("open");
+    });
+
+    document.getElementById("bowlBtn").addEventListener("click", bowlBall);
+    document.getElementById("hitBtn").addEventListener("click", hitBall);
+    document.getElementById("replayBtn").addEventListener("click", () => startReplay(false));
+    document.getElementById("resetBtn").addEventListener("click", resetGame);
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space") hitBall();
+      if (e.code === "KeyB") bowlBall();
+      if (e.code === "KeyR") startReplay(false);
+    });
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      batPivot.rotation.z = swingTimer-- > 0 ? 1.15 : 0;
+      crowdBounce += crowdBounce > 0 ? -0.04 : 0;
+      crowdGroup.position.y = Math.sin(Date.now() * 0.008) * (0.06 + crowdBounce);
+
+      if (state === "REPLAY") {
+        const frame = lastReplayFrames[replayIndex];
+        if (frame) {
+          ball.position.set(frame.x, frame.y, frame.z);
+          camera.position.lerp(new THREE.Vector3(14, 6.5, 10), 0.08);
+          camera.lookAt(ball.position.x, Math.max(0.6, ball.position.y), ball.position.z);
+        }
+        if (++replaySubStep >= 2) { replaySubStep = 0; replayIndex++; }
+        if (replayIndex >= lastReplayFrames.length) {
+          replayBadge.classList.remove("show");
+          state = checkMatchEnd() ? "ENDED" : "IDLE";
+        }
+        renderer.render(scene, camera);
+        return;
+      }
+
+      if (state === "BOWLING" || state === "HIT") {
+        vel.x += spinCurve; vel.y -= 0.011; ball.position.add(vel);
+        currentBallFrames.push({ x: ball.position.x, y: ball.position.y, z: ball.position.z });
+        if (ball.position.y < 0.18) { ball.position.y = 0.18; vel.y = Math.abs(vel.y) * 0.62; }
+
+        if (state === "BOWLING" && ball.position.z > 8.1) {
+          balls++; wkts++; batterIdx = (batterIdx + 1) % ROSTER.length; bowlerIdx = (bowlerIdx + 1) % ROSTER.length;
+          lastReplayFrames = [...currentBallFrames]; playSound("out"); msgEl.textContent = "বোল্ড / আউট!";
+          updateHud(); state = "IDLE"; if (!checkMatchEnd()) startReplay(true);
+        } else if (state === "HIT") {
+          let caught = false;
+          fielders.forEach(f => {
+            const dx = ball.position.x - f.position.x, dz = ball.position.z - f.position.z, d = Math.hypot(dx, dz);
+            if (d < 14) { f.position.x += (dx / d) * 0.14; f.position.z += (dz / d) * 0.14; }
+            if (d < 1.35 && ball.position.y < 2.6 && ball.position.length() > 11) caught = true;
+          });
+          if (caught) {
+            balls++; wkts++; batterIdx = (batterIdx + 1) % ROSTER.length; bowlerIdx = (bowlerIdx + 1) % ROSTER.length;
+            lastReplayFrames = [...currentBallFrames]; playSound("out"); msgEl.textContent = "ক্যাচ আউট!";
+            updateHud(); state = "IDLE"; if (!checkMatchEnd()) startReplay(true);
+          } else if (ball.position.length() > 35.5) {
+            const isSix = ball.position.y > 1.8;
+            runs += isSix ? 6 : 4; balls++; crowdBounce = 0.45;
+            lastReplayFrames = [...currentBallFrames]; playSound("six");
+            msgEl.textContent = isSix ? "ছক্কা! (6)" : "চার! (4)";
+            updateHud(); state = "IDLE"; if (!checkMatchEnd()) startReplay(true);
+          }
+        }
+      }
+
+      if (state === "IDLE") {
+        fielders.forEach((f, i) => {
+          const [tx, tz] = fielderCoords[i];
+          f.position.x += (tx - f.position.x) * 0.04;
+          f.position.z += (tz - f.position.z) * 0.04;
+        });
+      }
+
+      camera.position.lerp(new THREE.Vector3(0, 8.5, state === "HIT" ? 25 : 21), 0.06);
+      camera.lookAt(0, 1.4, -2);
+      renderer.render(scene, camera);
+    }
+
+    updateHud();
+    animate();
+  </script>
+</body>
+</html>
