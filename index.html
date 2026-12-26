@@ -20,7 +20,6 @@
     }
     .boot-err.show { display: block; }
 
-    /* Clean Start Menu */
     .start-screen {
       position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
       background: radial-gradient(circle at 50% 25%, rgba(14,165,233,0.25), rgba(2,6,23,0.95) 74%);
@@ -59,7 +58,6 @@
     }
     .creator-promo img { width: 24px; height: 24px; border-radius: 6px; object-fit: cover; box-shadow: 0 0 12px rgba(217, 70, 239, 0.85); }
 
-    /* Minimal In-Game HUD */
     .hud-top {
       position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
       display: flex; flex-direction: column; align-items: center; gap: 6px; z-index: 14; width: min(96vw, 640px);
@@ -161,7 +159,6 @@
     .action-btn.bowl { background: linear-gradient(135deg, #facc15, #eab308); color: #0f172a; }
     .swipe-indicator { position: fixed; z-index: 9; pointer-events: none; display: none; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; border: 3px solid #38bdf8; }
 
-    /* Unified Settings Modal */
     .settings-modal { position: fixed; inset: 0; z-index: 40; display: none; place-items: center; background: rgba(2,6,23,0.82); backdrop-filter: blur(5px); padding: 14px; }
     .settings-modal.show { display: grid; }
     .settings-box { width: min(94vw, 440px); max-height: 86vh; overflow: auto; padding: 18px; border-radius: 18px; background: #0f172a; border: 1.5px solid rgba(250,204,21,0.65); }
@@ -205,7 +202,6 @@
     <canvas id="scene"></canvas>
     <div id="boot-err" class="boot-err"></div>
 
-    <!-- Clean Start Interface -->
     <div id="start-screen" class="start-screen">
       <div class="menu-box">
         <div class="menu-badge">CREATED BY FLEXMAKERG</div>
@@ -233,7 +229,6 @@
       <span class="wicket-logo-tag">FLEXMAKERG</span>
     </div>
 
-    <!-- Clean Minimal HUD -->
     <div class="hud-top">
       <div class="bar-row">
         <button id="home-btn" class="pill-btn solid" type="button">MENU</button>
@@ -272,7 +267,6 @@
     <div id="swipe-indicator" class="swipe-indicator"></div>
     <div id="broadcast-ticker" class="broadcast-ticker">LIVE • SBKV CRICKET • READY</div>
 
-    <!-- All Settings in One Modal -->
     <div id="settings-modal" class="settings-modal">
       <div class="settings-box">
         <div class="settings-head">
@@ -328,7 +322,10 @@
 
   <script>
     const bootErrEl = document.getElementById("boot-err");
-    window.addEventListener("error", (ev) => { bootErrEl.textContent = "Error: " + (ev.message || "Unknown"); bootErrEl.classList.add("show"); });
+    window.addEventListener("error", (ev) => {
+      bootErrEl.textContent = "Error: " + (ev.message || "Unknown");
+      bootErrEl.classList.add("show");
+    });
 
     (function ensureLogoFallback() {
       const c = document.createElement("canvas"); c.width = c.height = 160; const ctx = c.getContext("2d");
@@ -336,7 +333,10 @@
       ctx.beginPath(); ctx.arc(62, 78, 34, 0.35 * Math.PI, 1.85 * Math.PI); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(92, 24); ctx.lineTo(92, 134); ctx.moveTo(40, 82); ctx.lineTo(142, 82); ctx.stroke();
       const fallbackUrl = c.toDataURL("image/png");
-      ["promo-logo", "wicket-logo-img"].forEach((id) => { const img = document.getElementById(id); img.onerror = () => { img.src = fallbackUrl; }; });
+      ["promo-logo", "wicket-logo-img"].forEach((id) => {
+        const img = document.getElementById(id);
+        if (img) img.onerror = () => { img.src = fallbackUrl; };
+      });
     })();
 
     const CUSTOM_AUDIO_PATHS = {
@@ -363,27 +363,60 @@
     }
 
     class WebAudioEngine {
-      constructor(paths) { this.muted = false; this.volume = 0.9; this.buffers = {}; this.ready = {}; this.ctx = null; this.activeReplayNodes = []; setTimeout(() => this.loadAll(paths), 150); }
-      ensureCtx() { try { if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); } if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {}); } catch (_) {} return this.ctx; }
+      constructor(paths) {
+        this.muted = false; this.volume = 0.9; this.buffers = {}; this.ready = {};
+        this.ctx = null; this.activeReplayNodes = [];
+        setTimeout(() => this.loadAll(paths), 150);
+      }
+      ensureCtx() {
+        try {
+          if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); }
+          if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+        } catch (_) {}
+        return this.ctx;
+      }
       async loadAll(paths) {
         for (const [key, url] of Object.entries(paths)) {
           this.ready[key] = false;
-          try { const res = await fetch(url, { cache: "no-store" }); if (!res.ok) continue; const arr = await res.arrayBuffer(); const ctx = this.ensureCtx(); if (ctx && ctx.decodeAudioData) { const buf = await ctx.decodeAudioData(arr.slice(0)); this.buffers[key] = buf; this.ready[key] = true; syncAudioDots(); } } catch (_) { this.ready[key] = false; }
+          try {
+            const res = await fetch(url, { cache: "no-store" });
+            if (!res.ok) continue;
+            const arr = await res.arrayBuffer();
+            const ctx = this.ensureCtx();
+            if (ctx && ctx.decodeAudioData) {
+              const buf = await ctx.decodeAudioData(arr.slice(0));
+              this.buffers[key] = buf; this.ready[key] = true; syncAudioDots();
+            }
+          } catch (_) { this.ready[key] = false; }
         }
         renderAudioFileChecker();
       }
       playBuffer(key, vol = 1, forReplay = false) {
-        if (this.muted) return false; const ctx = this.ensureCtx(), buf = this.buffers[key]; if (!ctx || !buf) return false;
-        try { const src = ctx.createBufferSource(); src.buffer = buf; const gain = ctx.createGain(); gain.gain.value = Math.max(0, Math.min(1, vol * this.volume)); src.connect(gain); gain.connect(ctx.destination); src.start(0); if (forReplay) this.activeReplayNodes.push({ node: src, gain }); return true; } catch (_) { return false; }
+        if (this.muted) return false;
+        const ctx = this.ensureCtx(), buf = this.buffers[key];
+        if (!ctx || !buf) return false;
+        try {
+          const src = ctx.createBufferSource(); src.buffer = buf;
+          const gain = ctx.createGain(); gain.gain.value = Math.max(0, Math.min(1, vol * this.volume));
+          src.connect(gain); gain.connect(ctx.destination); src.start(0);
+          if (forReplay) this.activeReplayNodes.push({ node: src, gain });
+          return true;
+        } catch (_) { return false; }
       }
-      stopReplayAudio() { this.activeReplayNodes.forEach(({ node, gain }) => { try { gain.gain.value = 0; node.stop(0); node.disconnect(); } catch (_) {} }); this.activeReplayNodes = []; }
+      stopReplayAudio() {
+        this.activeReplayNodes.forEach(({ node, gain }) => {
+          try { gain.gain.value = 0; node.stop(0); node.disconnect(); } catch (_) {}
+        });
+        this.activeReplayNodes = [];
+      }
     }
 
     audioEngine = new WebAudioEngine(CUSTOM_AUDIO_PATHS);
 
     function playFallbackTone(type, forReplay = false) {
       try {
-        const ctx = audioEngine && audioEngine.ensureCtx(); if (!ctx) return; const now = ctx.currentTime, v = audioEngine.volume;
+        const ctx = audioEngine && audioEngine.ensureCtx(); if (!ctx) return;
+        const now = ctx.currentTime, v = audioEngine.volume;
         const osc = ctx.createOscillator(), gain = ctx.createGain(); osc.connect(gain); gain.connect(ctx.destination);
         if (type === "hit") { osc.type = "triangle"; osc.frequency.setValueAtTime(260, now); osc.frequency.exponentialRampToValueAtTime(80, now + 0.08); gain.gain.setValueAtTime(0.28 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12); osc.start(now); osc.stop(now + 0.13); }
         else if (type === "six") { osc.type = "sine"; osc.frequency.setValueAtTime(420, now); osc.frequency.exponentialRampToValueAtTime(920, now + 0.4); gain.gain.setValueAtTime(0.22 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 1.8); osc.start(now); osc.stop(now + 1.9); if (forReplay) audioEngine.activeReplayNodes.push({ node: osc, gain }); }
