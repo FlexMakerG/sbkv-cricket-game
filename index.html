@@ -311,7 +311,10 @@
 
   <script>
     const bootErrEl = document.getElementById("boot-err");
-    window.addEventListener("error", (ev) => { bootErrEl.textContent = "Error: " + (ev.message || "Unknown"); bootErrEl.classList.add("show"); });
+    window.addEventListener("error", (ev) => {
+      bootErrEl.textContent = "Error: " + (ev.message || "Unknown");
+      bootErrEl.classList.add("show");
+    });
 
     (function ensureLogoFallback() {
       const c = document.createElement("canvas"); c.width = c.height = 160; const ctx = c.getContext("2d");
@@ -319,7 +322,10 @@
       ctx.beginPath(); ctx.arc(62, 78, 34, 0.35 * Math.PI, 1.85 * Math.PI); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(92, 24); ctx.lineTo(92, 134); ctx.moveTo(40, 82); ctx.lineTo(142, 82); ctx.stroke();
       const fallbackUrl = c.toDataURL("image/png");
-      ["promo-logo", "wicket-logo-img"].forEach((id) => { const img = document.getElementById(id); img.onerror = () => { img.src = fallbackUrl; }; });
+      ["promo-logo", "wicket-logo-img"].forEach((id) => {
+        const img = document.getElementById(id);
+        img.onerror = () => { img.src = fallbackUrl; };
+      });
     })();
 
     const CUSTOM_AUDIO_PATHS = {
@@ -342,7 +348,8 @@
     }
 
     function renderAudioFileChecker() {
-      const outEl = document.getElementById("audio-check-list"); if (!outEl) return;
+      const outEl = document.getElementById("audio-check-list");
+      if (!outEl) return;
       outEl.innerHTML = Object.entries(CUSTOM_AUDIO_PATHS).map(([key, path]) => {
         const ok = !!(audioEngine && audioEngine.ready[key]);
         return `<div>${ok ? "✅" : "⚠️"} <code>${path}</code> — <strong style="color:${ok ? "#4ade80" : "#fbbf24"};">${ok ? "LOADED" : "FALLBACK"}</strong></div>`;
@@ -351,13 +358,20 @@
 
     class WebAudioEngine {
       constructor(paths) {
-        this.muted = false; this.volume = 0.9; this.buffers = {}; this.ready = {};
-        this.ctx = null; this.activeReplayNodes = [];
+        this.muted = false;
+        this.volume = 0.9;
+        this.buffers = {};
+        this.ready = {};
+        this.ctx = null;
+        this.activeReplayNodes = [];
         setTimeout(() => this.loadAll(paths), 150);
       }
       ensureCtx() {
         try {
-          if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); }
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
           if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
         } catch (_) {}
         return this.ctx;
@@ -372,9 +386,13 @@
             const ctx = this.ensureCtx();
             if (ctx && ctx.decodeAudioData) {
               const buf = await ctx.decodeAudioData(arr.slice(0));
-              this.buffers[key] = buf; this.ready[key] = true; syncAudioDots();
+              this.buffers[key] = buf;
+              this.ready[key] = true;
+              syncAudioDots();
             }
-          } catch (_) { this.ready[key] = false; }
+          } catch (_) {
+            this.ready[key] = false;
+          }
         }
         renderAudioFileChecker();
       }
@@ -383,12 +401,18 @@
         const ctx = this.ensureCtx(), buf = this.buffers[key];
         if (!ctx || !buf) return false;
         try {
-          const src = ctx.createBufferSource(); src.buffer = buf;
-          const gain = ctx.createGain(); gain.gain.value = Math.max(0, Math.min(1, vol * this.volume));
-          src.connect(gain); gain.connect(ctx.destination); src.start(0);
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          const gain = ctx.createGain();
+          gain.gain.value = Math.max(0, Math.min(1, vol * this.volume));
+          src.connect(gain);
+          gain.connect(ctx.destination);
+          src.start(0);
           if (forReplay) this.activeReplayNodes.push({ node: src, gain });
           return true;
-        } catch (_) { return false; }
+        } catch (_) {
+          return false;
+        }
       }
       stopReplayAudio() {
         this.activeReplayNodes.forEach(({ node, gain }) => {
@@ -402,28 +426,55 @@
 
     function playFallbackTone(type, forReplay = false) {
       try {
-        const ctx = audioEngine && audioEngine.ensureCtx(); if (!ctx) return;
+        const ctx = audioEngine && audioEngine.ensureCtx();
+        if (!ctx) return;
         const now = ctx.currentTime, v = audioEngine.volume;
-        const osc = ctx.createOscillator(), gain = ctx.createGain(); osc.connect(gain); gain.connect(ctx.destination);
-        if (type === "hit") { osc.type = "triangle"; osc.frequency.setValueAtTime(260, now); osc.frequency.exponentialRampToValueAtTime(80, now + 0.08); gain.gain.setValueAtTime(0.28 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12); osc.start(now); osc.stop(now + 0.13); }
-        else if (type === "six") { osc.type = "sine"; osc.frequency.setValueAtTime(420, now); osc.frequency.exponentialRampToValueAtTime(920, now + 0.4); gain.gain.setValueAtTime(0.22 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 1.8); osc.start(now); osc.stop(now + 1.9); if (forReplay) audioEngine.activeReplayNodes.push({ node: osc, gain }); }
-        else if (type === "wicket") { osc.type = "sawtooth"; osc.frequency.setValueAtTime(210, now); osc.frequency.exponentialRampToValueAtTime(48, now + 0.28); gain.gain.setValueAtTime(0.32 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34); osc.start(now); osc.stop(now + 0.36); }
-        else if (type === "extra") { osc.type = "square"; osc.frequency.setValueAtTime(540, now); osc.frequency.setValueAtTime(720, now + 0.08); gain.gain.setValueAtTime(0.12 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22); osc.start(now); osc.stop(now + 0.24); }
-        else { osc.frequency.setValueAtTime(310, now); gain.gain.setValueAtTime(0.07 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12); osc.start(now); osc.stop(now + 0.14); }
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.connect(gain); gain.connect(ctx.destination);
+        if (type === "hit") {
+          osc.type = "triangle"; osc.frequency.setValueAtTime(260, now); osc.frequency.exponentialRampToValueAtTime(80, now + 0.08);
+          gain.gain.setValueAtTime(0.28 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.start(now); osc.stop(now + 0.13);
+        } else if (type === "six") {
+          osc.type = "sine"; osc.frequency.setValueAtTime(420, now); osc.frequency.exponentialRampToValueAtTime(920, now + 0.4);
+          gain.gain.setValueAtTime(0.22 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 1.8);
+          osc.start(now); osc.stop(now + 1.9);
+          if (forReplay) audioEngine.activeReplayNodes.push({ node: osc, gain });
+        } else if (type === "wicket") {
+          osc.type = "sawtooth"; osc.frequency.setValueAtTime(210, now); osc.frequency.exponentialRampToValueAtTime(48, now + 0.28);
+          gain.gain.setValueAtTime(0.32 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+          osc.start(now); osc.stop(now + 0.36);
+        } else if (type === "extra") {
+          osc.type = "square"; osc.frequency.setValueAtTime(540, now); osc.frequency.setValueAtTime(720, now + 0.08);
+          gain.gain.setValueAtTime(0.12 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.start(now); osc.stop(now + 0.24);
+        } else {
+          osc.frequency.setValueAtTime(310, now); gain.gain.setValueAtTime(0.07 * v, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12); osc.start(now); osc.stop(now + 0.14);
+        }
       } catch (_) {}
     }
 
     function playSfx(type, forReplay = false) {
       if (muted || !audioEngine) return;
       let played = false;
-      if (type === "six") { const b = audioEngine.playBuffer("boundary", 1, forReplay), c = audioEngine.playBuffer("crowd", 0.85, forReplay); played = !!(b || c); }
-      else if (type === "wicket") { const w = audioEngine.playBuffer("wicket", 1, forReplay), c = audioEngine.playBuffer("crowd", 0.65, forReplay); played = !!(w || c); }
-      else if (type === "hit") played = audioEngine.playBuffer("batHit", 0.95, false);
+      if (type === "six") {
+        const b = audioEngine.playBuffer("boundary", 1, forReplay), c = audioEngine.playBuffer("crowd", 0.85, forReplay);
+        played = !!(b || c);
+      } else if (type === "wicket") {
+        const w = audioEngine.playBuffer("wicket", 1, forReplay), c = audioEngine.playBuffer("crowd", 0.65, forReplay);
+        played = !!(w || c);
+      } else if (type === "hit") played = audioEngine.playBuffer("batHit", 0.95, false);
       else if (type === "bowl") played = audioEngine.playBuffer("bowl", 0.75, false);
       if (!played) playFallbackTone(type, forReplay);
     }
 
-    function triggerHaptic(type) { if (!navigator.vibrate) return; if (type === "six") navigator.vibrate([45, 30, 70]); else if (type === "wicket") navigator.vibrate([100, 40, 100, 40, 140]); else navigator.vibrate(25); }
+    function triggerHaptic(type) {
+      if (!navigator.vibrate) return;
+      if (type === "six") navigator.vibrate([45, 30, 70]);
+      else if (type === "wicket") navigator.vibrate([100, 40, 100, 40, 140]);
+      else navigator.vibrate(25);
+    }
 
     const canvas = document.getElementById("scene"), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.28;
@@ -432,29 +483,64 @@
     const hemiLight = new THREE.HemisphereLight(0xe0f7ff, 0x1f522d, 1.05); scene.add(hemiLight);
     const sun = new THREE.DirectionalLight(0xfff4d6, 2.15); sun.position.set(16, 28, 12); sun.castShadow = true; scene.add(sun);
 
-    function makeFieldTexture() { const c = document.createElement("canvas"); c.width = c.height = 1024; const ctx = c.getContext("2d"); for (let i = 0; i < 16; i++) { ctx.fillStyle = i % 2 ? "#318335" : "#266e2b"; ctx.fillRect(0, i * 64, 1024, 64); } ctx.strokeStyle = "rgba(255,255,255,0.48)"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(512, 512, 270, 0, Math.PI * 2); ctx.stroke(); return new THREE.CanvasTexture(c); }
-    const outfield = new THREE.Mesh(new THREE.CircleGeometry(46, 64), new THREE.MeshStandardMaterial({ map: makeFieldTexture(), roughness: 0.82 })); outfield.rotation.x = -Math.PI / 2; outfield.receiveShadow = true; scene.add(outfield);
-    const rope = new THREE.Mesh(new THREE.TorusGeometry(42, 0.14, 10, 96), new THREE.MeshStandardMaterial({ color: 0xffffff })); rope.rotation.x = Math.PI / 2; rope.position.y = 0.08; scene.add(rope);
+    function makeFieldTexture() {
+      const c = document.createElement("canvas"); c.width = c.height = 1024; const ctx = c.getContext("2d");
+      for (let i = 0; i < 16; i++) { ctx.fillStyle = i % 2 ? "#318335" : "#266e2b"; ctx.fillRect(0, i * 64, 1024, 64); }
+      ctx.strokeStyle = "rgba(255,255,255,0.48)"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(512, 512, 270, 0, Math.PI * 2); ctx.stroke();
+      return new THREE.CanvasTexture(c);
+    }
+    const outfield = new THREE.Mesh(new THREE.CircleGeometry(46, 64), new THREE.MeshStandardMaterial({ map: makeFieldTexture(), roughness: 0.82 }));
+    outfield.rotation.x = -Math.PI / 2; outfield.receiveShadow = true; scene.add(outfield);
+    const rope = new THREE.Mesh(new THREE.TorusGeometry(42, 0.14, 10, 96), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+    rope.rotation.x = Math.PI / 2; rope.position.y = 0.08; scene.add(rope);
 
     const adBoards = [], adColors = [0xfacc15, 0xef4444, 0x38bdf8, 0x22c55e, 0xd946ef];
-    for (let i = 0; i < 24; i++) { const ang = (i / 24) * Math.PI * 2; const mat = new THREE.MeshStandardMaterial({ color: adColors[i % adColors.length], emissive: adColors[i % adColors.length], emissiveIntensity: 0.32 }); const board = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.1, 0.35), mat); board.position.set(Math.cos(ang) * 43.4, 0.6, Math.sin(ang) * 43.4); board.lookAt(0, 0.6, 0); scene.add(board); adBoards.push(board); }
+    for (let i = 0; i < 24; i++) {
+      const ang = (i / 24) * Math.PI * 2;
+      const mat = new THREE.MeshStandardMaterial({ color: adColors[i % adColors.length], emissive: adColors[i % adColors.length], emissiveIntensity: 0.32 });
+      const board = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.1, 0.35), mat);
+      board.position.set(Math.cos(ang) * 43.4, 0.6, Math.sin(ang) * 43.4); board.lookAt(0, 0.6, 0); scene.add(board); adBoards.push(board);
+    }
     let adWaveTimer = 0, adWaveColor = 0x22c55e;
     function triggerBoundaryWave(colorHex) { adWaveColor = colorHex; adWaveTimer = 2.0; }
 
     const tiers = [{ r: 47.5, y: 2.2, h: 3.2 }, { r: 51.0, y: 5.2, h: 3.2 }, { r: 54.5, y: 8.2, h: 3.2 }];
-    tiers.forEach((t, idx) => { const stand = new THREE.Mesh(new THREE.CylinderGeometry(t.r + 1.2, t.r, t.h, 64, 1, true), new THREE.MeshStandardMaterial({ color: idx % 2 ? 0x1e293b : 0x0f172a, side: THREE.DoubleSide, roughness: 0.8 })); stand.position.y = t.y; scene.add(stand); });
+    tiers.forEach((t, idx) => {
+      const stand = new THREE.Mesh(new THREE.CylinderGeometry(t.r + 1.2, t.r, t.h, 64, 1, true), new THREE.MeshStandardMaterial({ color: idx % 2 ? 0x1e293b : 0x0f172a, side: THREE.DoubleSide, roughness: 0.8 }));
+      stand.position.y = t.y; scene.add(stand);
+    });
 
     const spectatorCount = 1200, spectators = new THREE.InstancedMesh(new THREE.BoxGeometry(0.65, 1.25, 0.55), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 }), spectatorCount);
     const dummy = new THREE.Object3D(), fanPalette = [0xfacc15, 0xef4444, 0x38bdf8, 0xf8fafc, 0x22c55e, 0xf97316, 0xa855f7], spectatorBase = [];
-    for (let i = 0; i < spectatorCount; i++) { const tier = tiers[i % tiers.length], ang = (i / spectatorCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.04, rad = tier.r + 0.5 + (Math.random() - 0.5) * 1.4, y = tier.y + 1.2; dummy.position.set(Math.cos(ang) * rad, y, Math.sin(ang) * rad); dummy.lookAt(0, y, 0); dummy.updateMatrix(); spectators.setMatrixAt(i, dummy.matrix); spectators.setColorAt(i, new THREE.Color(fanPalette[i % fanPalette.length])); spectatorBase.push({ ang, rad, y, phase: Math.random() * Math.PI * 2 }); }
+    for (let i = 0; i < spectatorCount; i++) {
+      const tier = tiers[i % tiers.length], ang = (i / spectatorCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.04, rad = tier.r + 0.5 + (Math.random() - 0.5) * 1.4, y = tier.y + 1.2;
+      dummy.position.set(Math.cos(ang) * rad, y, Math.sin(ang) * rad); dummy.lookAt(0, y, 0); dummy.updateMatrix();
+      spectators.setMatrixAt(i, dummy.matrix); spectators.setColorAt(i, new THREE.Color(fanPalette[i % fanPalette.length]));
+      spectatorBase.push({ ang, rad, y, phase: Math.random() * Math.PI * 2 });
+    }
     spectators.instanceMatrix.needsUpdate = true; if (spectators.instanceColor) spectators.instanceColor.needsUpdate = true; scene.add(spectators);
 
     const floodLights = [];
-    function addFloodlight(x, z) { const tower = new THREE.Group(); const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.62, 30, 10), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65 })); pole.position.y = 15; tower.add(pole); const frame = new THREE.Mesh(new THREE.BoxGeometry(7.2, 3.2, 0.8), new THREE.MeshStandardMaterial({ color: 0x1e293b })); frame.position.y = 30; frame.lookAt(0, 0, 0); tower.add(frame); const panel = new THREE.Mesh(new THREE.BoxGeometry(6.4, 2.4, 0.3), new THREE.MeshBasicMaterial({ color: 0xfffde7 })); panel.position.set(0, 30, 0.35); panel.lookAt(0, 0, 0); tower.add(panel); const beam = new THREE.Mesh(new THREE.ConeGeometry(13, 34, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff7cc, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false })); beam.position.set(-x * 0.28, 15, -z * 0.28); beam.lookAt(0, 0, 0); beam.rotateX(Math.PI / 2); tower.add(beam); const light = new THREE.PointLight(0xfff4d6, 2.3, 115); light.position.set(0, 29, 0); tower.add(light); tower.position.set(x, 0, z); scene.add(tower); floodLights.push({ light, beam }); }
+    function addFloodlight(x, z) {
+      const tower = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.62, 30, 10), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65 })); pole.position.y = 15; tower.add(pole);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(7.2, 3.2, 0.8), new THREE.MeshStandardMaterial({ color: 0x1e293b })); frame.position.y = 30; frame.lookAt(0, 0, 0); tower.add(frame);
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(6.4, 2.4, 0.3), new THREE.MeshBasicMaterial({ color: 0xfffde7 })); panel.position.set(0, 30, 0.35); panel.lookAt(0, 0, 0); tower.add(panel);
+      const beam = new THREE.Mesh(new THREE.ConeGeometry(13, 34, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff7cc, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false }));
+      beam.position.set(-x * 0.28, 15, -z * 0.28); beam.lookAt(0, 0, 0); beam.rotateX(Math.PI / 2); tower.add(beam);
+      const light = new THREE.PointLight(0xfff4d6, 2.3, 115); light.position.set(0, 29, 0); tower.add(light);
+      tower.position.set(x, 0, z); scene.add(tower); floodLights.push({ light, beam });
+    }
     [[37,37],[-37,37],[37,-37],[-37,-37]].forEach(([x,z]) => addFloodlight(x,z));
 
     let currentWeather = "NIGHT";
-    function applyWeather(w) { currentWeather = w; if (w === "DAY") { scene.background.setHex(0x60a5fa); scene.fog.color.setHex(0x93c5fd); hemiLight.intensity = 1.45; sun.color.setHex(0xffffff); sun.intensity = 2.6; renderer.toneMappingExposure = 1.1; } else if (w === "SUNSET") { scene.background.setHex(0x7c2d12); scene.fog.color.setHex(0xc2410c); hemiLight.intensity = 1.1; sun.color.setHex(0xfb923c); sun.intensity = 2.3; renderer.toneMappingExposure = 1.22; } else { scene.background.setHex(0x070d1f); scene.fog.color.setHex(0x070d1f); hemiLight.intensity = 1.05; sun.color.setHex(0xfff4d6); sun.intensity = 2.15; renderer.toneMappingExposure = 1.28; } floodLights.forEach((fl) => { fl.beam.visible = w !== "DAY"; fl.light.intensity = w === "DAY" ? 0.3 : 2.2; }); }
+    function applyWeather(w) {
+      currentWeather = w;
+      if (w === "DAY") { scene.background.setHex(0x60a5fa); scene.fog.color.setHex(0x93c5fd); hemiLight.intensity = 1.45; sun.color.setHex(0xffffff); sun.intensity = 2.6; renderer.toneMappingExposure = 1.1; }
+      else if (w === "SUNSET") { scene.background.setHex(0x7c2d12); scene.fog.color.setHex(0xc2410c); hemiLight.intensity = 1.1; sun.color.setHex(0xfb923c); sun.intensity = 2.3; renderer.toneMappingExposure = 1.22; }
+      else { scene.background.setHex(0x070d1f); scene.fog.color.setHex(0x070d1f); hemiLight.intensity = 1.05; sun.color.setHex(0xfff4d6); sun.intensity = 2.15; renderer.toneMappingExposure = 1.28; }
+      floodLights.forEach((fl) => { fl.beam.visible = w !== "DAY"; fl.light.intensity = w === "DAY" ? 0.3 : 2.2; });
+    }
     document.getElementById("weather-select").onchange = (e) => applyWeather(e.target.value);
 
     const pitchMat = new THREE.MeshStandardMaterial({ color: 0xc8a97e, roughness: 0.9 });
@@ -471,7 +557,13 @@
     const stumpObjects = [], batterStumpGroup = new THREE.Group(), batterStumpPieces = [];
     let stumpWobbleTime = 0, stumpWobbleAmp = 0;
 
-    function createBowlerStumps(zPos) { const g = new THREE.Group(); const base = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.14), new THREE.MeshStandardMaterial({ color: 0x0f172a })); base.position.y = 0.03; g.add(base); [-0.14, 0, 0.14].forEach((x) => { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.024, 0.82, 14), stumpWoodMat.clone()); s.position.set(x, 0.42, 0); g.add(s); stumpObjects.push(s); }); [-0.075, 0.075].forEach((bx) => { const bail = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.14, 10), bailMat.clone()); bail.rotation.z = Math.PI / 2; bail.position.set(bx, 0.84, 0); g.add(bail); stumpObjects.push(bail); }); g.position.set(0, 0, zPos); scene.add(g); }
+    function createBowlerStumps(zPos) {
+      const g = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.14), new THREE.MeshStandardMaterial({ color: 0x0f172a })); base.position.y = 0.03; g.add(base);
+      [-0.14, 0, 0.14].forEach((x) => { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.024, 0.82, 14), stumpWoodMat.clone()); s.position.set(x, 0.42, 0); g.add(s); stumpObjects.push(s); });
+      [-0.075, 0.075].forEach((bx) => { const bail = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.14, 10), bailMat.clone()); bail.rotation.z = Math.PI / 2; bail.position.set(bx, 0.84, 0); g.add(bail); stumpObjects.push(bail); });
+      g.position.set(0, 0, zPos); scene.add(g);
+    }
     createBowlerStumps(-9.2);
 
     const bBase = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.06, 0.16), new THREE.MeshStandardMaterial({ color: 0x0f172a })); bBase.position.y = 0.03; batterStumpGroup.add(bBase);
@@ -526,8 +618,21 @@
 
     const radarEl = document.getElementById("field-radar"), radarBallEl = document.getElementById("radar-ball");
     const radarDots = fielders.map(() => { const d = document.createElement("div"); d.className = "radar-dot"; radarEl.appendChild(d); return d; });
-    function updateRadar() { const maxR = 42; fielders.forEach((f, i) => { radarDots[i].style.left = `${Math.max(5, Math.min(95, 50 + (f.position.x / maxR) * 44))}%`; radarDots[i].style.top = `${Math.max(5, Math.min(95, 50 + (f.position.z / maxR) * 44))}%`; }); radarBallEl.style.left = `${Math.max(4, Math.min(96, 50 + (ball.position.x / maxR) * 44))}%`; radarBallEl.style.top = `${Math.max(4, Math.min(96, 50 + (ball.position.z / maxR) * 44))}%`; }
-    function applyFieldSet(name) { currentFieldSet = name; fielderCoords = (FIELD_SETS[name] || FIELD_SETS.POWERPLAY).map((c) => [...c]); document.getElementById("radar-label").textContent = `FIELD: ${name}`; fielders.forEach((f, i) => { f.position.set(fielderCoords[i][0], 0, fielderCoords[i][1]); f.rotation.z = 0; f.userData.diveTimer = 0; }); updateRadar(); }
+    function updateRadar() {
+      const maxR = 42;
+      fielders.forEach((f, i) => {
+        radarDots[i].style.left = `${Math.max(5, Math.min(95, 50 + (f.position.x / maxR) * 44))}%`;
+        radarDots[i].style.top = `${Math.max(5, Math.min(95, 50 + (f.position.z / maxR) * 44))}%`;
+      });
+      radarBallEl.style.left = `${Math.max(4, Math.min(96, 50 + (ball.position.x / maxR) * 44))}%`;
+      radarBallEl.style.top = `${Math.max(4, Math.min(96, 50 + (ball.position.z / maxR) * 44))}%`;
+    }
+    function applyFieldSet(name) {
+      currentFieldSet = name; fielderCoords = (FIELD_SETS[name] || FIELD_SETS.POWERPLAY).map((c) => [...c]);
+      document.getElementById("radar-label").textContent = `FIELD: ${name}`;
+      fielders.forEach((f, i) => { f.position.set(fielderCoords[i][0], 0, fielderCoords[i][1]); f.rotation.z = 0; f.userData.diveTimer = 0; });
+      updateRadar();
+    }
     document.getElementById("field-set-select").onchange = (e) => { applyFieldSet(e.target.value); toastEl.textContent = `FIELD: ${e.target.value}`; };
 
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.135, 22, 22), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25, metalness: 0.05 })); ball.castShadow = true; scene.add(ball);
@@ -599,7 +704,11 @@
     document.getElementById("pause-btn").onclick = (e) => { paused = !paused; e.target.textContent = paused ? "RESUME" : "PAUSE"; toastEl.textContent = paused ? "GAME PAUSED" : "RESUMED"; };
     document.getElementById("test-sfx-btn").onclick = () => { playSfx("wicket", false); wobbleStumps(0.2); triggerWicketLogoBlink(); triggerUmpireSignal("OUT"); toastEl.textContent = "SFX + LOGO TESTED!"; };
 
-    function applyTeamColors() { const oppKey = selectedTeam === "BENSTOK" ? "BAWNA" : "BENSTOK", myColor = TEAMS[selectedTeam].color, oppColor = TEAMS[oppKey].color; if (mode === "BOWL") { bowler.userData.jerseyMat.color.setHex(myColor); batter.userData.jerseyMat.color.setHex(oppColor); keeper.userData.jerseyMat.color.setHex(myColor); fielders.forEach((f) => f.userData.jerseyMat.color.setHex(myColor)); } else { batter.userData.jerseyMat.color.setHex(myColor); bowler.userData.jerseyMat.color.setHex(oppColor); keeper.userData.jerseyMat.color.setHex(oppColor); fielders.forEach((f) => f.userData.jerseyMat.color.setHex(oppColor)); } }
+    function applyTeamColors() {
+      const oppKey = selectedTeam === "BENSTOK" ? "BAWNA" : "BENSTOK", myColor = TEAMS[selectedTeam].color, oppColor = TEAMS[oppKey].color;
+      if (mode === "BOWL") { bowler.userData.jerseyMat.color.setHex(myColor); batter.userData.jerseyMat.color.setHex(oppColor); keeper.userData.jerseyMat.color.setHex(myColor); fielders.forEach((f) => f.userData.jerseyMat.color.setHex(myColor)); }
+      else { batter.userData.jerseyMat.color.setHex(myColor); bowler.userData.jerseyMat.color.setHex(oppColor); keeper.userData.jerseyMat.color.setHex(oppColor); fielders.forEach((f) => f.userData.jerseyMat.color.setHex(oppColor)); }
+    }
     document.getElementById("team-select").onchange = (e) => { selectedTeam = e.target.value; applyTeamColors(); updateHud(); };
     document.getElementById("pitch-select").onchange = (e) => { pitchType = e.target.value; pitchMat.color.setHex(PITCH_MODES[pitchType].color); toastEl.textContent = `PITCH: ${pitchType}`; };
     document.getElementById("overs-select").onchange = (e) => { maxOvers = Number(e.target.value); stats.CHASE.maxBalls = maxOvers * 6; stats.CHASE.target = 10 + maxOvers * 8; updateHud(); };
@@ -724,7 +833,24 @@
       } else finishBall(pending.label, pending.runsAdd, pending.wktAdd, pending.msg, pending.kind);
     }
 
-    function finishBall(label, runsAdd, wktAdd, msg, kind = "") { const s = stats[mode], isNoBall = !!ball.userData.noBall, isWide = !!ball.userData.wide && state !== "HIT", isExtra = isNoBall || isWide; if (isNoBall) { freeHit = true; runsAdd += 1; overStats.extras += 1; showEventBanner("NO BALL + FREE HIT", "freehit"); triggerUmpireSignal("EXTRA"); playFallbackTone("extra", false); } else if (isWide) { runsAdd += 1; overStats.extras += 1; showEventBanner("WIDE BALL (+1)", "extra"); triggerUmpireSignal("EXTRA"); playFallbackTone("extra", false); } const actualWkt = (freeHit && wktAdd > 0) ? 0 : wktAdd; if (freeHit && wktAdd > 0) { msg = "⚡ FREE HIT! NOT OUT"; showEventBanner("FREE HIT! NOT OUT", "freehit"); } if (!isExtra) { s.balls++; if (actualWkt === 0) freeHit = false; } s.runs += runsAdd; s.wkts += actualWkt; overStats.runs += runsAdd; overStats.wkts += actualWkt; if (runsAdd === 4 && !isExtra) { overStats.fours++; sixStreak = 0; } else if (runsAdd === 6 && !isExtra) { overStats.sixes++; sixStreak++; } else if (actualWkt > 0 || (!isExtra && runsAdd === 0)) sixStreak = 0; ball.userData.wide = false; ball.userData.noBall = false; pushBallLog(isNoBall ? (runsAdd > 1 ? `${runsAdd - 1}NB` : "NB") : isWide ? "WD" : actualWkt ? (label || "W") : label, isExtra ? "ex" : actualWkt ? "w" : kind); toastEl.textContent = msg; updateHud(); resetBall(); const maxBalls = maxOvers * 6; if (mode === "CHASE" && s.runs >= s.target) { showSummaryCard("CHASE WON!", `Target ${s.target} achieved!`); return; } if (s.balls >= maxBalls) { showSummaryCard(mode === "CHASE" ? (s.runs >= s.target ? "CHASE WON!" : "CHASE FAILED") : "INNINGS COMPLETE", `Final Score: ${s.runs}-${s.wkts}.`); return; } if (s.balls > 0 && s.balls % 6 === 0 && !isExtra) { if (s.balls / 6 >= maxOvers - 1 && currentFieldSet !== "DEATH") { document.getElementById("field-set-select").value = "DEATH"; applyFieldSet("DEATH"); } showSummaryCard("OVER COMPLETE", `Total: ${s.runs}-${s.wkts}.`); return; } if (autoPlayActive && mode !== "BOWL") autoBowlTimer = setTimeout(deliverBall, 1000); }
+    function finishBall(label, runsAdd, wktAdd, msg, kind = "") {
+      const s = stats[mode], isNoBall = !!ball.userData.noBall, isWide = !!ball.userData.wide && state !== "HIT", isExtra = isNoBall || isWide;
+      if (isNoBall) { freeHit = true; runsAdd += 1; overStats.extras += 1; showEventBanner("NO BALL + FREE HIT", "freehit"); triggerUmpireSignal("EXTRA"); playFallbackTone("extra", false); }
+      else if (isWide) { runsAdd += 1; overStats.extras += 1; showEventBanner("WIDE BALL (+1)", "extra"); triggerUmpireSignal("EXTRA"); playFallbackTone("extra", false); }
+      const actualWkt = (freeHit && wktAdd > 0) ? 0 : wktAdd;
+      if (freeHit && wktAdd > 0) { msg = "⚡ FREE HIT! NOT OUT"; showEventBanner("FREE HIT! NOT OUT", "freehit"); }
+      if (!isExtra) { s.balls++; if (actualWkt === 0) freeHit = false; }
+      s.runs += runsAdd; s.wkts += actualWkt; overStats.runs += runsAdd; overStats.wkts += actualWkt;
+      if (runsAdd === 4 && !isExtra) { overStats.fours++; sixStreak = 0; } else if (runsAdd === 6 && !isExtra) { overStats.sixes++; sixStreak++; } else if (actualWkt > 0 || (!isExtra && runsAdd === 0)) sixStreak = 0;
+      ball.userData.wide = false; ball.userData.noBall = false;
+      pushBallLog(isNoBall ? (runsAdd > 1 ? `${runsAdd - 1}NB` : "NB") : isWide ? "WD" : actualWkt ? (label || "W") : label, isExtra ? "ex" : actualWkt ? "w" : kind);
+      toastEl.textContent = msg; updateHud(); resetBall();
+      const maxBalls = maxOvers * 6;
+      if (mode === "CHASE" && s.runs >= s.target) { showSummaryCard("CHASE WON!", `Target ${s.target} achieved!`); return; }
+      if (s.balls >= maxBalls) { showSummaryCard(mode === "CHASE" ? (s.runs >= s.target ? "CHASE WON!" : "CHASE FAILED") : "INNINGS COMPLETE", `Final Score: ${s.runs}-${s.wkts}.`); return; }
+      if (s.balls > 0 && s.balls % 6 === 0 && !isExtra) { if (s.balls / 6 >= maxOvers - 1 && currentFieldSet !== "DEATH") { document.getElementById("field-set-select").value = "DEATH"; applyFieldSet("DEATH"); } showSummaryCard("OVER COMPLETE", `Total: ${s.runs}-${s.wkts}.`); return; }
+      if (autoPlayActive && mode !== "BOWL") autoBowlTimer = setTimeout(deliverBall, 1000);
+    }
 
     document.getElementById("card-continue").onclick = () => { overlayCard.classList.remove("show"); historyBox.classList.remove("show"); ballsEl.innerHTML = ""; if (stats[mode].balls >= maxOvers * 6) stats[mode].balls = 0; overStats = { runs: 0, wkts: 0, fours: 0, sixes: 0, extras: 0 }; updateHud(); if (mode !== "BOWL") { autoPlayActive = true; actionBtn.textContent = "AUTO ON"; deliverBall(); } };
     document.getElementById("card-reset").onclick = () => { overlayCard.classList.remove("show"); historyBox.classList.remove("show"); freeHit = false; sixStreak = 0; maxSpeedKph = 0; overStats = { runs: 0, wkts: 0, fours: 0, sixes: 0, extras: 0 }; stats.BAT = { runs: 0, wkts: 0, balls: 0 }; stats.BOWL = { runs: 0, wkts: 0, balls: 0 }; stats.CHASE = { runs: 0, wkts: 0, balls: 0, target: 10 + maxOvers * 8, maxBalls: maxOvers * 6 }; ballsEl.innerHTML = ""; updateHud(); resetBall(); };
