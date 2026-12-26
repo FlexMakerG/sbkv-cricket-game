@@ -22,10 +22,10 @@
 
     .rotate-hint {
       display: none; position: fixed; inset: 0; z-index: 80; place-items: center;
-      background: rgba(2,6,23,0.92); backdrop-filter: blur(6px); text-align: center; padding: 20px;
+      background: rgba(2,6,23,0.94); backdrop-filter: blur(8px); text-align: center; padding: 20px;
     }
-    @media (orientation: portrait) and (max-width: 900px) { .rotate-hint.show { display: grid; } }
-    .rotate-card { max-width: 340px; padding: 22px; border-radius: 20px; background: #0f172a; border: 1.5px solid rgba(250,204,21,0.65); }
+    @media (orientation: portrait) and (max-width: 960px) { .rotate-hint:not(.dismissed) { display: grid; } }
+    .rotate-card { max-width: 360px; padding: 24px; border-radius: 22px; background: #0f172a; border: 1.5px solid rgba(250,204,21,0.75); box-shadow: 0 20px 50px rgba(0,0,0,0.7); }
 
     .start-screen {
       position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
@@ -260,17 +260,18 @@
 
     <div id="rotate-hint" class="rotate-hint">
       <div class="rotate-card">
-        <h3 style="margin:0 0 8px;color:#facc15;">↻ ল্যান্ডস্কেপ মোডে ঘোরানো ভালো</h3>
-        <p style="margin:0 0 12px;font-size:12px;color:#cbd5e1;">সবচেয়ে ভালো 3D ব্রডকাস্ট ফিলের জন্য ফোনটি আড়াআড়ি করে ধরো।</p>
+        <h3 style="margin:0 0 8px;color:#facc15;">↻ ফোনটি হরাইজন্টালি (Landscape) ঘোরাও</h3>
+        <p style="margin:0 0 14px;font-size:12.5px;color:#cbd5e1;">বড় স্টেডিয়াম ও প্রফেশনাল ব্রডকাস্ট ভিউয়ের জন্য ফোন আড়াআড়ি করে ধরো।</p>
+        <button id="fs-rotate-btn" class="play-now-btn" style="width:100%;padding:11px;font-size:13px;margin-bottom:8px;" type="button">⛶ FULLSCREEN LANDSCAPE</button>
         <button id="dismiss-rotate-btn" class="pill-btn active" type="button">CONTINUE ANYWAY</button>
       </div>
     </div>
 
     <div id="start-screen" class="start-screen">
       <div class="menu-box">
-        <div class="menu-badge">ICC BROADCAST 3D • 2-INNINGS MATCH</div>
+        <div class="menu-badge">ICC BROADCAST 3D • MEGA STADIUM</div>
         <h1 class="menu-title">SBKV CRICKET</h1>
-        <p class="menu-sub">টিম, টস/চয়েস, ওভার (১/২/৫), ব্যাটার হ্যান্ড ও স্টাম্প সাইড সিলেক্ট করে <strong>PLAY MATCH</strong> চাপো</p>
+        <p class="menu-sub">বড় স্টেডিয়াম, ল্যান্ডস্কেপ মোড, ২-ইনিংস ম্যাচ ও ডুয়াল-সাইড ক্রিয়াজ — <strong>PLAY MATCH</strong> চাপো</p>
         <div class="menu-grid">
           <div class="menu-field"><label>TEAM</label><select id="menu-team" class="menu-select"><option value="BENSTOK">বেনস্টোক XI (লাল)</option><option value="BAWNA">বওনা XI (নীল)</option></select></div>
           <div class="menu-field"><label>TOSS CHOICE</label><select id="menu-mode" class="menu-select"><option value="BAT">BAT FIRST (2 INNINGS)</option><option value="BOWL">BOWL FIRST (2 INNINGS)</option><option value="CHASE">TARGET CHASE</option></select></div>
@@ -478,888 +479,920 @@
 
   <script>
     const bootErrEl = document.getElementById("boot-err");
-    window.addEventListener("error", ev => { bootErrEl.textContent = "Error: " + (ev.message || "Unknown"); bootErrEl.classList.add("show"); });
+    function showBootError(msg) { bootErrEl.textContent = msg; bootErrEl.classList.add("show"); }
+    window.addEventListener("error", ev => showBootError("Error: " + (ev.message || "Unknown")));
 
-    document.getElementById("dismiss-rotate-btn").onclick = () => document.getElementById("rotate-hint").classList.remove("show");
-    document.getElementById("fs-btn").onclick = async () => {
-      try {
-        if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
-        if (screen.orientation && screen.orientation.lock) await screen.orientation.lock("landscape").catch(() => {});
-        document.getElementById("rotate-hint").classList.remove("show");
-      } catch (_) {}
-    };
-
-    (function ensureLogoFallback() {
-      const c = document.createElement("canvas"); c.width = c.height = 160; const ctx = c.getContext("2d");
-      ctx.fillStyle = "#050508"; ctx.fillRect(0, 0, 160, 160); ctx.strokeStyle = "#d946ef"; ctx.lineWidth = 10;
-      ctx.beginPath(); ctx.arc(62, 78, 34, 0.35 * Math.PI, 1.85 * Math.PI); ctx.stroke();
-      const url = c.toDataURL("image/png");
-      ["promo-logo", "wicket-logo-img"].forEach(id => { const img = document.getElementById(id); if (img) img.onerror = () => { img.src = url; }; });
-    })();
-
-    const CUSTOM_AUDIO_PATHS = {
-      batHit: "./assets/audio/bat-hit.mp3", boundary: "./assets/audio/boundary.mp3",
-      wicket: "./assets/audio/wicket.mp3", bowled: "./assets/audio/stump-rattle.mp3",
-      bowl: "./assets/audio/bowl.mp3", crowd: "./assets/audio/crowd.mp3"
-    };
-
-    let audioEngine = null, muted = false, replayToken = 0, replayIntervalId = null;
-    function syncAudioDots() {
-      document.querySelectorAll("#audio-dots .audio-dot").forEach(d => {
-        const k = d.dataset.k;
-        const ok = k === "bowled" ? Boolean(audioEngine && (audioEngine.ready.bowled || audioEngine.ready.wicket)) : Boolean(audioEngine && audioEngine.ready[k]);
-        d.classList.toggle("ready", ok);
-      });
-    }
-    function renderAudioFileChecker() {
-      const el = document.getElementById("audio-check-list"); if (!el) return;
-      el.innerHTML = Object.entries(CUSTOM_AUDIO_PATHS).map(([k, p]) => {
-        const ok = !!(audioEngine && audioEngine.ready[k]);
-        return `<div>${ok ? "✅" : "⚠️"} <code>${p}</code> — <strong style="color:${ok ? "#4ade80" : "#fbbf24"};">${ok ? "LOADED" : "FALLBACK"}</strong></div>`;
-      }).join("");
-    }
-
-    class WebAudioEngine {
-      constructor(paths) { this.muted = false; this.volume = 0.9; this.buffers = {}; this.ready = {}; this.ctx = null; this.activeReplayNodes = []; setTimeout(() => this.loadAll(paths), 150); }
-      ensureCtx() { try { if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); } if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {}); } catch (_) {} return this.ctx; }
-      async loadAll(paths) {
-        for (const [k, u] of Object.entries(paths)) {
-          this.ready[k] = false;
-          try { const r = await fetch(u, { cache: "no-store" }); if (!r.ok) continue; const arr = await r.arrayBuffer(); const ctx = this.ensureCtx(); if (ctx && ctx.decodeAudioData) { this.buffers[k] = await ctx.decodeAudioData(arr.slice(0)); this.ready[k] = true; } } catch (_) { this.ready[k] = false; }
-        }
-        syncAudioDots(); renderAudioFileChecker();
-      }
-      playBuffer(k, vol = 1, forReplay = false) {
-        if (this.muted) return false; const ctx = this.ensureCtx(), buf = this.buffers[k]; if (!ctx || !buf) return false;
-        try { const src = ctx.createBufferSource(); src.buffer = buf; const gain = ctx.createGain(); gain.gain.value = Math.max(0, Math.min(1, vol * this.volume)); src.connect(gain); gain.connect(ctx.destination); src.start(0); if (forReplay) this.activeReplayNodes.push({ node: src, gain }); return true; } catch (_) { return false; }
-      }
-      playStumpRattle(vol = 0.95, forReplay = false) {
-        if (this.muted) return false;
-        if (this.playBuffer("bowled", vol, forReplay)) return true;
-        const ctx = this.ensureCtx(); if (!ctx) return false;
+    if (typeof THREE === "undefined") {
+      showBootError("Three.js লোড হয়নি। ইন্টারনেট/CDN চেক করো বা local three.min.js বসাও।");
+    } else {
+      const rotateHintEl = document.getElementById("rotate-hint");
+      document.getElementById("dismiss-rotate-btn").onclick = () => rotateHintEl.classList.add("dismissed");
+      async function requestLandscapeFullscreen() {
         try {
-          const now = ctx.currentTime, v = this.volume * vol;
-          [0, 0.055, 0.115, 0.18].forEach((offset, i) => {
-            const osc = ctx.createOscillator(), gain = ctx.createGain();
-            osc.type = i % 2 === 0 ? "triangle" : "square";
-            osc.frequency.setValueAtTime(560 - i * 85, now + offset);
-            osc.frequency.exponentialRampToValueAtTime(125, now + offset + 0.07);
-            gain.gain.setValueAtTime(0.26 * v, now + offset);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.09);
-            osc.connect(gain); gain.connect(ctx.destination);
-            osc.start(now + offset); osc.stop(now + offset + 0.1);
-            if (forReplay) this.activeReplayNodes.push({ node: osc, gain });
-          });
-          return true;
-        } catch (_) { return false; }
+          if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+          if (screen.orientation && screen.orientation.lock) await screen.orientation.lock("landscape").catch(() => {});
+          rotateHintEl.classList.add("dismissed");
+        } catch (_) {}
       }
-      stopReplayAudio() { this.activeReplayNodes.forEach(({ node, gain }) => { try { gain.gain.value = 0; node.stop(0); node.disconnect(); } catch (_) {} }); this.activeReplayNodes = []; }
-    }
-    audioEngine = new WebAudioEngine(CUSTOM_AUDIO_PATHS);
+      document.getElementById("fs-btn").onclick = requestLandscapeFullscreen;
+      document.getElementById("fs-rotate-btn").onclick = requestLandscapeFullscreen;
 
-    function playFallbackTone(type, forReplay = false) {
-      if (type === "rattle") { if (audioEngine) audioEngine.playStumpRattle(0.9, forReplay); return; }
-      try {
-        const ctx = audioEngine && audioEngine.ensureCtx(); if (!ctx) return; const now = ctx.currentTime, v = audioEngine.volume;
-        const osc = ctx.createOscillator(), gain = ctx.createGain(); osc.connect(gain); gain.connect(ctx.destination);
-        if (type === "hit") { osc.type = "triangle"; osc.frequency.setValueAtTime(260, now); osc.frequency.exponentialRampToValueAtTime(80, now + 0.08); gain.gain.setValueAtTime(0.28 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12); osc.start(now); osc.stop(now + 0.13); }
-        else if (type === "six") { osc.type = "sine"; osc.frequency.setValueAtTime(420, now); osc.frequency.exponentialRampToValueAtTime(920, now + 0.4); gain.gain.setValueAtTime(0.22 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 1.8); osc.start(now); osc.stop(now + 1.9); if (forReplay) audioEngine.activeReplayNodes.push({ node: osc, gain }); }
-        else if (type === "wicket") { osc.type = "sawtooth"; osc.frequency.setValueAtTime(210, now); osc.frequency.exponentialRampToValueAtTime(48, now + 0.28); gain.gain.setValueAtTime(0.32 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34); osc.start(now); osc.stop(now + 0.36); }
-        else if (type === "extra") { osc.type = "square"; osc.frequency.setValueAtTime(540, now); osc.frequency.setValueAtTime(720, now + 0.08); gain.gain.setValueAtTime(0.12 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22); osc.start(now); osc.stop(now + 0.24); }
-        else { osc.frequency.setValueAtTime(310, now); gain.gain.setValueAtTime(0.07 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12); osc.start(now); osc.stop(now + 0.14); }
-      } catch (_) {}
-    }
-    function playSfx(type, forReplay = false) {
-      if (muted || !audioEngine) return; let played = false;
-      if (type === "six") { const b = audioEngine.playBuffer("boundary", 1, forReplay), c = audioEngine.playBuffer("crowd", 0.85, forReplay); played = !!(b || c); }
-      else if (type === "rattle") { played = audioEngine.playStumpRattle(0.95, forReplay); }
-      else if (type === "wicket") { const r = audioEngine.playStumpRattle(0.95, forReplay), w = audioEngine.playBuffer("wicket", 1, forReplay), c = audioEngine.playBuffer("crowd", 0.65, forReplay); played = !!(r || w || c); }
-      else if (type === "hit") played = audioEngine.playBuffer("batHit", 0.95, false);
-      else if (type === "bowl") played = audioEngine.playBuffer("bowl", 0.75, false);
-      if (!played) playFallbackTone(type, forReplay);
-    }
-    function triggerHaptic(type) { if (!navigator.vibrate) return; if (type === "six") navigator.vibrate([45, 30, 70]); else if (type === "wicket") navigator.vibrate([100, 40, 100, 40, 140]); else navigator.vibrate(25); }
+      (function ensureLogoFallback() {
+        const c = document.createElement("canvas"); c.width = c.height = 160; const ctx = c.getContext("2d");
+        ctx.fillStyle = "#050508"; ctx.fillRect(0, 0, 160, 160); ctx.strokeStyle = "#d946ef"; ctx.lineWidth = 10;
+        ctx.beginPath(); ctx.arc(62, 78, 34, 0.35 * Math.PI, 1.85 * Math.PI); ctx.stroke();
+        const url = c.toDataURL("image/png");
+        ["promo-logo", "wicket-logo-img"].forEach(id => { const img = document.getElementById(id); if (img) img.onerror = () => { img.src = url; }; });
+      })();
 
-    const canvas = document.getElementById("scene"), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-    renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.28;
-    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x60a5fa); scene.fog = new THREE.FogExp2(0x93c5fd, 0.0032);
-    const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 300);
-    const hemiLight = new THREE.HemisphereLight(0xe0f7ff, 0x1f522d, 1.35); scene.add(hemiLight);
-    const sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(16, 28, 12); sun.castShadow = true; scene.add(sun);
-
-    function makeFieldTexture() {
-      const c = document.createElement("canvas"); c.width = c.height = 1024; const ctx = c.getContext("2d");
-      for (let i = 0; i < 16; i++) { ctx.fillStyle = i % 2 ? "#318335" : "#266e2b"; ctx.fillRect(0, i * 64, 1024, 64); }
-      ctx.strokeStyle = "rgba(255,255,255,0.58)"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(512, 512, 270, 0, Math.PI * 2); ctx.stroke();
-      return new THREE.CanvasTexture(c);
-    }
-    const outfield = new THREE.Mesh(new THREE.CircleGeometry(54, 64), new THREE.MeshStandardMaterial({ map: makeFieldTexture(), roughness: 0.82 })); outfield.rotation.x = -Math.PI / 2; outfield.receiveShadow = true; scene.add(outfield);
-    const rope = new THREE.Mesh(new THREE.TorusGeometry(48, 0.16, 10, 96), new THREE.MeshStandardMaterial({ color: 0xffffff })); rope.rotation.x = Math.PI / 2; rope.position.y = 0.08; scene.add(rope);
-
-    const adBoards = [], adColors = [0xfacc15, 0xef4444, 0x38bdf8, 0x22c55e, 0xd946ef];
-    for (let i = 0; i < 24; i++) { const ang = (i / 24) * Math.PI * 2; const mat = new THREE.MeshStandardMaterial({ color: adColors[i % adColors.length], emissive: adColors[i % adColors.length], emissiveIntensity: 0.35 }); const board = new THREE.Mesh(new THREE.BoxGeometry(4.8, 1.25, 0.38), mat); board.position.set(Math.cos(ang) * 49.5, 0.65, Math.sin(ang) * 49.5); board.lookAt(0, 0.65, 0); scene.add(board); adBoards.push(board); }
-    let adWaveTimer = 0, adWaveColor = 0x22c55e;
-    function triggerBoundaryWave(colorHex) { adWaveColor = colorHex; adWaveTimer = 2.0; }
-
-    const tiers = [{ r: 54.0, y: 2.4, h: 3.4 }, { r: 57.8, y: 5.6, h: 3.4 }, { r: 61.5, y: 8.8, h: 3.4 }];
-    tiers.forEach((t, idx) => { const stand = new THREE.Mesh(new THREE.CylinderGeometry(t.r + 1.3, t.r, t.h, 64, 1, true), new THREE.MeshStandardMaterial({ color: idx % 2 ? 0x1e293b : 0x0f172a, side: THREE.DoubleSide, roughness: 0.8 })); stand.position.y = t.y; scene.add(stand); });
-
-    const spectatorCount = 1200, spectators = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 1.35, 0.6), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 }), spectatorCount);
-    const dummy = new THREE.Object3D(), fanPalette = [0xfacc15, 0xef4444, 0x38bdf8, 0xf8fafc, 0x22c55e, 0xf97316, 0xa855f7], spectatorBase = [];
-    for (let i = 0; i < spectatorCount; i++) { const tier = tiers[i % tiers.length], ang = (i / spectatorCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.04, rad = tier.r + 0.55 + (Math.random() - 0.5) * 1.4, y = tier.y + 1.3; dummy.position.set(Math.cos(ang) * rad, y, Math.sin(ang) * rad); dummy.lookAt(0, y, 0); dummy.updateMatrix(); spectators.setMatrixAt(i, dummy.matrix); spectators.setColorAt(i, new THREE.Color(fanPalette[i % fanPalette.length])); spectatorBase.push({ ang, rad, y, phase: Math.random() * Math.PI * 2 }); }
-    spectators.instanceMatrix.needsUpdate = true; if (spectators.instanceColor) spectators.instanceColor.needsUpdate = true; scene.add(spectators);
-
-    const floodLights = [];
-    function addFloodlight(x, z) { const tower = new THREE.Group(); const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.68, 34, 10), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65 })); pole.position.y = 17; tower.add(pole); const frame = new THREE.Mesh(new THREE.BoxGeometry(8.0, 3.6, 0.9), new THREE.MeshStandardMaterial({ color: 0x1e293b })); frame.position.y = 34; frame.lookAt(0, 0, 0); tower.add(frame); const panel = new THREE.Mesh(new THREE.BoxGeometry(7.2, 2.7, 0.35), new THREE.MeshBasicMaterial({ color: 0xfffde7 })); panel.position.set(0, 34, 0.4); panel.lookAt(0, 0, 0); tower.add(panel); const beam = new THREE.Mesh(new THREE.ConeGeometry(14, 38, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff7cc, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false })); beam.position.set(-x * 0.28, 17, -z * 0.28); beam.lookAt(0, 0, 0); beam.rotateX(Math.PI / 2); tower.add(beam); const light = new THREE.PointLight(0xfff4d6, 2.3, 125); light.position.set(0, 33, 0); tower.add(light); tower.position.set(x, 0, z); scene.add(tower); floodLights.push({ light, beam }); }
-    [[42,42],[-42,42],[42,-42],[-42,-42]].forEach(([x,z]) => addFloodlight(x,z));
-
-    let currentWeather = "DAY", camMode = "BACK";
-    const camDesiredPos = new THREE.Vector3(0, 7.6, 16.4), camDesiredLook = new THREE.Vector3(0, 1.55, -1.8), camCurrentLook = new THREE.Vector3(0, 1.55, -1.8);
-    const camLogoWrap = document.getElementById("cam-logo-wrap"), camLogoBtn = document.getElementById("cam-logo-btn"), camPopover = document.getElementById("cam-popover"), camActiveLabel = document.getElementById("cam-active-label");
-    const toastEl = document.getElementById("toast-msg");
-
-    function syncCameraUi() {
-      document.getElementById("menu-cam").value = camMode; document.getElementById("cam-select").value = camMode;
-      camActiveLabel.textContent = camMode;
-      document.querySelectorAll("#cam-popover .cam-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.cam === camMode));
-    }
-    camLogoBtn.addEventListener("pointerdown", e => e.stopPropagation());
-    camLogoBtn.addEventListener("click", e => { e.stopPropagation(); camPopover.classList.toggle("open"); });
-    document.getElementById("cam-close-pop").addEventListener("click", e => { e.stopPropagation(); camPopover.classList.remove("open"); });
-    document.addEventListener("click", e => { if (!camLogoWrap.contains(e.target)) camPopover.classList.remove("open"); });
-
-    function applyWeather(w) {
-      currentWeather = w; document.getElementById("menu-weather").value = w; document.getElementById("weather-select").value = w;
-      if (w === "DAY") { scene.background.setHex(0x60a5fa); scene.fog.color.setHex(0x93c5fd); hemiLight.intensity = 1.45; sun.color.setHex(0xffffff); sun.intensity = 2.6; renderer.toneMappingExposure = 1.1; }
-      else if (w === "SUNSET") { scene.background.setHex(0x7c2d12); scene.fog.color.setHex(0xc2410c); hemiLight.intensity = 1.1; sun.color.setHex(0xfb923c); sun.intensity = 2.3; renderer.toneMappingExposure = 1.22; }
-      else { scene.background.setHex(0x070d1f); scene.fog.color.setHex(0x070d1f); hemiLight.intensity = 1.05; sun.color.setHex(0xfff4d6); sun.intensity = 2.15; renderer.toneMappingExposure = 1.28; }
-      floodLights.forEach(fl => { fl.beam.visible = w !== "DAY"; fl.light.intensity = w === "DAY" ? 0.3 : 2.2; });
-    }
-    document.getElementById("weather-select").onchange = e => applyWeather(e.target.value);
-
-    function setCameraAngle(nextCam, showToast = true) {
-      camMode = nextCam; syncCameraUi(); updateCamera(true); camPopover.classList.remove("open");
-      if (showToast) toastEl.textContent = `CAM: ${camMode}`;
-    }
-    document.querySelectorAll("#cam-popover .cam-btn").forEach(btn => btn.addEventListener("click", e => { e.stopPropagation(); setCameraAngle(btn.dataset.cam, true); }));
-    document.getElementById("cam-select").onchange = e => setCameraAngle(e.target.value, true);
-
-    const pitchMat = new THREE.MeshStandardMaterial({ color: 0xc8a97e, roughness: 0.9 });
-    const pitch = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.06, 20.5), pitchMat); pitch.position.set(0, 0.02, 0); pitch.receiveShadow = true; scene.add(pitch);
-    const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    function addPitchLine(w, d, x, z) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.02, d), lineMat); m.position.set(x, 0.055, z); scene.add(m); }
-    addPitchLine(0.08, 20.5, -1.7, 0); addPitchLine(0.08, 20.5, 1.7, 0); addPitchLine(3.5, 0.09, 0, 9.2); addPitchLine(3.5, 0.09, 0, 8.0); addPitchLine(3.5, 0.09, 0, -9.2); addPitchLine(3.5, 0.09, 0, -8.0);
-
-    const pitchRing = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.48, 28), new THREE.MeshBasicMaterial({ color: 0xf0abfc, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })); pitchRing.rotation.x = -Math.PI / 2; pitchRing.position.set(0, 0.065, 5.5); scene.add(pitchRing);
-    const pitchBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.8, 10), new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.45 })); pitchBeacon.position.set(0, 0.9, 5.5); scene.add(pitchBeacon);
-
-    const stumpWoodMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x00e5ff, emissiveIntensity: 0.45, roughness: 0.3, metalness: 0.25 });
-    const bailMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x00e5ff, emissiveIntensity: 0.65, roughness: 0.2 });
-    const stumpObjects = [], batterStumpGroup = new THREE.Group(), batterStumpPieces = [];
-    let stumpWobbleTime = 0, stumpWobbleAmp = 0;
-
-    function createBowlerStumps(zPos) {
-      const g = new THREE.Group(); const base = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.1, 0.26), new THREE.MeshStandardMaterial({ color: 0x0f172a })); base.position.y = 0.05; g.add(base);
-      [-0.25, 0, 0.25].forEach(x => { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.044, 1.44, 14), stumpWoodMat.clone()); s.position.set(x, 0.75, 0); g.add(s); stumpObjects.push(s); });
-      [-0.13, 0.13].forEach(bx => { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.24, 10), bailMat.clone()); b.rotation.z = Math.PI / 2; b.position.set(bx, 1.49, 0); g.add(b); stumpObjects.push(b); });
-      g.position.set(0, 0, zPos); scene.add(g);
-    }
-    createBowlerStumps(-9.2);
-
-    const bBase = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.1, 0.28), new THREE.MeshStandardMaterial({ color: 0x0f172a })); bBase.position.y = 0.05; batterStumpGroup.add(bBase);
-    [-0.25, 0, 0.25].forEach(x => { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.044, 1.44, 14), stumpWoodMat.clone()); s.position.set(x, 0.75, 0); s.userData = { homePos: s.position.clone(), vel: new THREE.Vector3(), rotVel: new THREE.Vector3(), flying: false, isBail: false }; batterStumpGroup.add(s); stumpObjects.push(s); batterStumpPieces.push(s); });
-    [-0.13, 0.13].forEach(bx => { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.24, 10), bailMat.clone()); b.rotation.z = Math.PI / 2; b.position.set(bx, 1.49, 0); b.userData = { homePos: b.position.clone(), vel: new THREE.Vector3(), rotVel: new THREE.Vector3(), flying: false, isBail: true }; batterStumpGroup.add(b); stumpObjects.push(b); batterStumpPieces.push(b); });
-    batterStumpGroup.position.set(0, 0, 9.2); scene.add(batterStumpGroup);
-
-    function resetStumps() { stumpWobbleTime = 0; stumpWobbleAmp = 0; batterStumpGroup.rotation.set(0, 0, 0); batterStumpPieces.forEach(p => { p.position.copy(p.userData.homePos); p.rotation.set(0, 0, p.userData.isBail ? Math.PI / 2 : 0); p.userData.vel.set(0, 0, 0); p.userData.rotVel.set(0, 0, 0); p.userData.flying = false; }); }
-    function wobbleStumps(amp = 0.26) { stumpWobbleTime = 0.95; stumpWobbleAmp = amp; triggerLedFlash(0xfacc15); playSfx("rattle", false); }
-    function shatterStumps(dirZ = 1, impactX = 0) {
-      batterStumpPieces.forEach((p, idx) => {
-        p.userData.flying = true;
-        const spread = (idx - 2) * 2.1 + (impactX >= 0 ? 1.4 : -1.4);
-        p.userData.vel.set(spread + (Math.random() - 0.5) * 2.2, p.userData.isBail ? 7.8 + Math.random() * 2.5 : 4.8 + Math.random() * 3.4, (7.5 + Math.random() * 4.5) * dirZ);
-        p.userData.rotVel.set((Math.random() - 0.5) * 18, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 18);
-      });
-      triggerLedFlash(0xff1744);
-    }
-
-    let crowdCheerTimer = 0, stumpFlashTimer = null;
-    function triggerLedFlash(colorHex = 0xff1744) {
-      clearTimeout(stumpFlashTimer);
-      stumpObjects.forEach(m => { m.material.emissive.setHex(colorHex); m.material.emissiveIntensity = 4.4; });
-      crowdCheerTimer = 2.6;
-      stumpFlashTimer = setTimeout(() => stumpObjects.forEach(m => { m.material.emissive.setHex(0x00e5ff); m.material.emissiveIntensity = 0.45; }), 1150);
-    }
-    function triggerWicketLogoBlink() { const el = document.getElementById("wicket-logo-flash"); el.classList.remove("show"); void el.offsetWidth; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 1650); }
-    function showEventBanner(text, kind) { const el = document.getElementById("event-banner"); el.textContent = text; el.className = `event-banner ${kind} show`; setTimeout(() => el.classList.remove("show"), 1450); }
-    function showShotArrow(label) { const el = document.getElementById("shot-arrow"); el.textContent = label; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 750); }
-
-    function makeJerseyTexture(hexColor, stripeHex, numberText) {
-      const c = document.createElement("canvas"); c.width = c.height = 256; const ctx = c.getContext("2d");
-      ctx.fillStyle = hexColor; ctx.fillRect(0, 0, 256, 256);
-      ctx.fillStyle = stripeHex; ctx.fillRect(0, 0, 256, 26); ctx.fillRect(0, 0, 34, 256); ctx.fillRect(222, 0, 34, 256);
-      ctx.fillStyle = "#ffffff"; ctx.font = "900 92px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.strokeStyle = "rgba(2,6,23,0.75)"; ctx.lineWidth = 8; ctx.strokeText(String(numberText), 128, 142); ctx.fillText(String(numberText), 128, 142);
-      const tex = new THREE.CanvasTexture(c); tex.needsUpdate = true; return tex;
-    }
-
-    function makePlayer(jerseyHex, withBat = false, jerseyNum = 10, stripeHex = "#0f172a", scale = 1.62) {
-      const g = new THREE.Group();
-      const padMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
-      const skinMat = new THREE.MeshStandardMaterial({ color: 0xe0ac69, roughness: 0.6 });
-      const shoeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35 });
-      const gloveMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.35 });
-      const jerseyTex = makeJerseyTexture("#" + jerseyHex.toString(16).padStart(6, "0"), stripeHex, jerseyNum);
-      const jerseyMat = new THREE.MeshStandardMaterial({ map: jerseyTex, roughness: 0.55 });
-      const helmetMat = new THREE.MeshStandardMaterial({ color: jerseyHex, roughness: 0.3, metalness: 0.15 });
-
-      const bodyPivot = new THREE.Group(); bodyPivot.position.y = 0.78; g.add(bodyPivot);
-      const hips = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.28), new THREE.MeshStandardMaterial({ color: jerseyHex, roughness: 0.6 }));
-      bodyPivot.add(hips);
-
-      function buildLeg(xOff) {
-        const hipPivot = new THREE.Group(); hipPivot.position.set(xOff, 0.02, 0);
-        const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.38, 0.2), new THREE.MeshStandardMaterial({ color: jerseyHex, roughness: 0.6 }));
-        thigh.position.y = -0.19; thigh.castShadow = true; hipPivot.add(thigh);
-        const kneePivot = new THREE.Group(); kneePivot.position.y = -0.38;
-        const shin = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.38, 0.19), padMat);
-        shin.position.y = -0.19; shin.castShadow = true; kneePivot.add(shin);
-        const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.09, 0.29), shoeMat);
-        shoe.position.set(0, -0.39, 0.05); kneePivot.add(shoe);
-        hipPivot.add(kneePivot); bodyPivot.add(hipPivot);
-        return { hipPivot, kneePivot };
-      }
-      const leftLeg = buildLeg(-0.14), rightLeg = buildLeg(0.14);
-
-      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.66, 0.31), jerseyMat);
-      torso.position.y = 0.38; torso.castShadow = true; bodyPivot.add(torso);
-
-      const headPivot = new THREE.Group(); headPivot.position.y = 0.74;
-      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.1, 10), skinMat); neck.position.y = 0.04; headPivot.add(neck);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 16), skinMat); head.position.y = 0.19; headPivot.add(head);
-      const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.20, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.66), helmetMat); helmet.position.y = 0.22; headPivot.add(helmet);
-      const grill = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.015, 8, 18, Math.PI * 1.1), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.8, roughness: 0.25 }));
-      grill.position.set(0, 0.15, 0.115); grill.rotation.z = Math.PI * 0.95; headPivot.add(grill);
-      bodyPivot.add(headPivot);
-
-      const armPivot = new THREE.Group(); armPivot.position.set(-0.35, 0.64, 0);
-      const lUpper = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.32, 0.14), jerseyMat); lUpper.position.y = -0.14; armPivot.add(lUpper);
-      const lElbow = new THREE.Group(); lElbow.position.y = -0.3;
-      const lFore = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3, 0.12), skinMat); lFore.position.y = -0.15; lElbow.add(lFore);
-      const handAnchor = new THREE.Object3D(); handAnchor.position.set(0, -0.31, 0.06); lElbow.add(handAnchor);
-
-      if (withBat) {
-        const batGroup = new THREE.Group(); batGroup.position.set(0, -0.26, 0.08);
-        const glove = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.18), gloveMat); batGroup.add(glove);
-        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.36, 10), shoeMat); handle.position.set(0, -0.14, 0.08); handle.rotation.x = 0.32; batGroup.add(handle);
-        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.02, 0.11), new THREE.MeshStandardMaterial({ color: 0xe6be8a, roughness: 0.42 })); blade.position.set(0, -0.7, 0.31); blade.rotation.x = 0.32; batGroup.add(blade);
-        lElbow.add(batGroup);
-      }
-      armPivot.add(lElbow); bodyPivot.add(armPivot);
-
-      const rArmPivot = new THREE.Group(); rArmPivot.position.set(0.35, 0.64, 0);
-      const rUpper = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.32, 0.14), jerseyMat); rUpper.position.y = -0.14; rArmPivot.add(rUpper);
-      const rElbow = new THREE.Group(); rElbow.position.y = -0.3;
-      const rFore = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3, 0.12), skinMat); rFore.position.y = -0.15; rElbow.add(rFore);
-      rArmPivot.add(rElbow); bodyPivot.add(rArmPivot);
-
-      g.scale.setScalar(scale);
-      g.userData = {
-        jerseyMat, helmetMat, bodyPivot, headPivot,
-        armPivot, lElbow, handAnchor, rArmPivot, rElbow,
-        legL: leftLeg.hipPivot, kneeL: leftLeg.kneePivot,
-        legR: rightLeg.hipPivot, kneeR: rightLeg.kneePivot,
-        diveTimer: 0, jerseyNum, stripeHex, phase: Math.random() * Math.PI * 2
+      const CUSTOM_AUDIO_PATHS = {
+        batHit: "./assets/audio/bat-hit.mp3", boundary: "./assets/audio/boundary.mp3",
+        wicket: "./assets/audio/wicket.mp3", bowled: "./assets/audio/stump-rattle.mp3",
+        bowl: "./assets/audio/bowl.mp3", crowd: "./assets/audio/crowd.mp3"
       };
-      return g;
-    }
 
-    const umpire = makePlayer(0x334155, false, "", "#f8fafc", 1.55); umpire.position.set(0, 0, -13.6); umpire.rotation.y = Math.PI; scene.add(umpire);
-    let umpireSignalTimer = 0, umpireSignalType = "NONE";
-    function triggerUmpireSignal(type) { umpireSignalType = type; umpireSignalTimer = 1.4; }
-
-    const keeper = makePlayer(0x2563eb, false, "01", "#facc15", 1.58); keeper.position.set(0.05, 0, 11.4); scene.add(keeper);
-    let keeperDiveTimer = 0, keeperDiveDir = 0;
-
-    const TEAMS = { BENSTOK: { name: "বেনস্টোক XI", color: 0xdc2626, stripe: "#0f172a" }, BAWNA: { name: "বওনা XI", color: 0x2563eb, stripe: "#facc15" } };
-    let selectedTeam = "BENSTOK", batterHand = "RHB", creaseSide = "OVER";
-    const batter = makePlayer(TEAMS.BENSTOK.color, true, "18", TEAMS.BENSTOK.stripe, 1.72); batter.position.set(0.6, 0, 8.3); scene.add(batter);
-    const bowler = makePlayer(TEAMS.BAWNA.color, false, "95", TEAMS.BAWNA.stripe, 1.66); bowler.position.set(-0.78, 0, -14.2); bowler.rotation.y = Math.PI; scene.add(bowler);
-
-    let stanceOffset = 0;
-    function applyBatterHandAndCrease() {
-      const handSign = batterHand === "LHB" ? -1 : 1;
-      batter.scale.x = 1.72 * handSign;
-      batter.position.x = (0.6 + stanceOffset) * handSign;
-      const creaseSign = creaseSide === "ROUND" ? -1 : 1;
-      bowler.position.x = -0.78 * creaseSign;
-      document.getElementById("hand-rhb").classList.toggle("active", batterHand === "RHB");
-      document.getElementById("hand-lhb").classList.toggle("active", batterHand === "LHB");
-      document.getElementById("crease-over").classList.toggle("active", creaseSide === "OVER");
-      document.getElementById("crease-round").classList.toggle("active", creaseSide === "ROUND");
-    }
-    document.getElementById("hand-rhb").onclick = () => { batterHand = "RHB"; applyBatterHandAndCrease(); toastEl.textContent = "RIGHT-HAND BATSMAN (RHB)"; };
-    document.getElementById("hand-lhb").onclick = () => { batterHand = "LHB"; applyBatterHandAndCrease(); toastEl.textContent = "LEFT-HAND BATSMAN (LHB)"; };
-    document.getElementById("crease-over").onclick = () => { creaseSide = "OVER"; applyBatterHandAndCrease(); toastEl.textContent = "OVER THE WICKET"; };
-    document.getElementById("crease-round").onclick = () => { creaseSide = "ROUND"; applyBatterHandAndCrease(); toastEl.textContent = "ROUND THE WICKET"; };
-
-    const swingArc = new THREE.Mesh(new THREE.RingGeometry(1.05, 1.8, 24, 1, -0.9, 1.8), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0 }));
-    swingArc.rotation.x = -Math.PI / 2; swingArc.position.set(0, 1.25, 8.2); scene.add(swingArc); let swingArcTimer = 0;
-    const sparkMesh = new THREE.Mesh(new THREE.SphereGeometry(0.46, 12, 12), new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0 })); scene.add(sparkMesh); let sparkTimer = 0;
-
-    const FIELD_SETS = {
-      POWERPLAY: [[-3.2, 11.5], [-16, 7], [-14, -2], [-7, -11], [7, -11], [15, 0], [8, 13], [38, 6], [-29, 28]],
-      ATTACK:    [[-2.8, 11.8], [-4.5, 11.2], [-8.5, 9.8], [-15, 6], [-14, -3], [-6.5, -12], [6.5, -12], [15, 6], [10, 15]],
-      DEFENSIVE: [[-39, -4], [-17, -38], [17, -38], [39, -2], [38, 12], [-15, 6], [-14, -5], [14, 2], [8, 13]],
-      DEATH:     [[-15, -39], [15, -39], [-38, -9], [39, -4], [25, 31], [-14, 9], [-13, -2], [13, 3], [-9, 14]],
-      SLIP_TRAP: [[-2.6, 11.8], [-4.1, 11.4], [-5.6, 10.9], [-8.8, 9.6], [-15, -2], [-6.5, -12], [6.5, -12], [15, 5], [12, 16]],
-      SPIN_RING: [[-2.6, 11.6], [-9, 5], [-15, -3], [-7, -12], [7, -12], [14, 1], [7, 12], [-17, -38], [39, -3]]
-    };
-    let currentFieldSet = "POWERPLAY", fielderCoords = FIELD_SETS.POWERPLAY.map(c => [...c]), aiAutoField = true;
-    const fielderNums = ["16", "08", "24", "33", "45", "77", "11", "88", "04"];
-    const fielders = FIELD_SETS.POWERPLAY.map(([x, z], i) => { const f = makePlayer(TEAMS.BAWNA.color, false, fielderNums[i], TEAMS.BAWNA.stripe, 1.56); f.position.set(x, 0, z); scene.add(f); return f; });
-
-    const radarEl = document.getElementById("field-radar"), radarBallEl = document.getElementById("radar-ball");
-    const radarDots = fielders.map(() => { const d = document.createElement("div"); d.className = "radar-dot"; radarEl.appendChild(d); return d; });
-    function updateRadar() {
-      const maxR = 48;
-      fielders.forEach((f, i) => { radarDots[i].style.left = `${Math.max(5, Math.min(95, 50 + (f.position.x / maxR) * 44))}%`; radarDots[i].style.top = `${Math.max(5, Math.min(95, 50 + (f.position.z / maxR) * 44))}%`; });
-      radarBallEl.style.left = `${Math.max(4, Math.min(96, 50 + (ball.position.x / maxR) * 44))}%`;
-      radarBallEl.style.top = `${Math.max(4, Math.min(96, 50 + (ball.position.z / maxR) * 44))}%`;
-    }
-    function applyFieldSet(name) {
-      currentFieldSet = name; fielderCoords = (FIELD_SETS[name] || FIELD_SETS.POWERPLAY).map(c => [...c]);
-      document.getElementById("field-set-select").value = name;
-      fielders.forEach((f, i) => { const c = fielderCoords[i] || [0, 20]; f.position.set(c[0], 0, c[1]); f.rotation.z = 0; f.userData.diveTimer = 0; });
-      updateRadar();
-    }
-    document.getElementById("field-set-select").onchange = e => { applyFieldSet(e.target.value); toastEl.textContent = `FIELD: ${e.target.value}`; };
-    document.getElementById("ai-field-select").onchange = e => { aiAutoField = e.target.value === "ON"; toastEl.textContent = aiAutoField ? "AI AUTO FIELD ON" : "AI AUTO FIELD OFF"; };
-
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.2, 22, 22), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25, metalness: 0.05 })); ball.castShadow = true; scene.add(ball);
-    const TRAIL_MAX = 24, trailPositions = new Float32Array(TRAIL_MAX * 3), trailGeo = new THREE.BufferGeometry(); trailGeo.setAttribute("position", new THREE.BufferAttribute(trailPositions, 3)); scene.add(new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.8 })));
-    let trailPoints = []; function resetTrail() { trailPoints = []; trailPositions.fill(0); trailGeo.attributes.position.needsUpdate = true; }
-
-    const handWorldPos = new THREE.Vector3();
-    function syncBallToBowlerHand() {
-      bowler.updateMatrixWorld(true);
-      bowler.userData.handAnchor.getWorldPosition(handWorldPos);
-      ball.position.copy(handWorldPos);
-      ballVel.set(0, 0, 0);
-    }
-
-    const LEVELS = { NORMAL: { speedBase: 20, speedVar: 4.5, aiHitChance: 0.35, fielderSpeed: 8.2, swing: 0.4 }, MEDIUM: { speedBase: 24, speedVar: 5.5, aiHitChance: 0.55, fielderSpeed: 10.5, swing: 1.0 }, HARD: { speedBase: 28, speedVar: 7.0, aiHitChance: 0.72, fielderSpeed: 13.0, swing: 1.8 } };
-    const PITCH_MODES = { GREEN: { color: 0x6f8f5c, swingMult: 1.5, speedMult: 1.06 }, DRY: { color: 0xb89668, swingMult: 1.9, speedMult: 0.96 }, FLAT: { color: 0xd9be93, swingMult: 0.6, speedMult: 1.12 } };
-    const AI_TRAP_PROFILES = { NORMAL: { trapChance: 0.48, swingAmt: 0.65, baitRate: 0.35, hitWindow: 1.05 }, MEDIUM: { trapChance: 0.66, swingAmt: 1.05, baitRate: 0.24, hitWindow: 0.92 }, HARD: { trapChance: 0.82, swingAmt: 1.55, baitRate: 0.16, hitWindow: 0.78 } };
-    const BOWLER_CAPABILITY = { NORMAL: { stumpLock: 0.48, xSpread: 0.42, yorkerRate: 0.25, swingBoost: 1.0, spinTurn: 0.7, aiHitFactor: 0.68 }, MEDIUM: { stumpLock: 0.68, xSpread: 0.26, yorkerRate: 0.38, swingBoost: 1.35, spinTurn: 1.15, aiHitFactor: 0.5 }, HARD: { stumpLock: 0.86, xSpread: 0.14, yorkerRate: 0.54, swingBoost: 1.75, spinTurn: 1.65, aiHitFactor: 0.34 } };
-    let currentAiPlan = "GOOD_CHANNEL";
-
-    let matchFormat = "TWO_INNINGS", innings = 1, firstInningsRole = "BAT", matchTarget = null, inningsSummary = [null, null];
-    let gameStarted = false, paused = false, powerBoost = false, level = "NORMAL", pitchType = "GREEN", maxOvers = 1, mode = "BAT";
-    let bowlerType = "FAST", shotStyle = "DEFENCE", sixStreak = 0;
-    let autoPlayActive = false, freeHit = false, state = "IDLE", closeWobbleDone = false;
-    let autoBowlTimer = null, batSwingTimer = 0, batShotType = "STRAIGHT", runupTimer = 0, pendingDelivery = false;
-    let ballVel = new THREE.Vector3(), pitchTarget = new THREE.Vector3(0, 0.05, 5.5);
-    let aiWillHit = false, shotLofted = false, maxSpeedKph = 0;
-    let overStats = { runs: 0, wkts: 0, fours: 0, sixes: 0, extras: 0 };
-    let replayFrames = [], replayIdx = 0, inReplay = false, prevBallZ = -9.8;
-    let bestScore = Number(localStorage.getItem("sbkv_best_score") || "0");
-    const stats = { BAT: { runs: 0, wkts: 0, balls: 0 }, BOWL: { runs: 0, wkts: 0, balls: 0 }, CHASE: { runs: 0, wkts: 0, balls: 0, target: 14, maxBalls: 6 } };
-
-    const innEl = document.getElementById("sb-inn"), roleEl = document.getElementById("sb-role"), scoreEl = document.getElementById("sb-score");
-    const oversEl = document.getElementById("sb-overs"), crrEl = document.getElementById("sb-crr"), targetEl = document.getElementById("sb-target");
-    const speedEl = document.getElementById("sb-speed"), bestEl = document.getElementById("sb-best"), ballsEl = document.getElementById("sb-balls");
-    const sbBar = document.getElementById("scoreboard-bar"), timingEl = document.getElementById("timing-fill");
-    const pitchPad = document.getElementById("pitch-pad"), pitchRect = document.getElementById("pitch-rect"), pitchMarker = document.getElementById("pitch-marker"), pitchAimText = document.getElementById("pitch-aim-text");
-    const slideControl = document.getElementById("batter-slide-control"), slidePuck = document.getElementById("slide-batter-puck"), slideCaption = document.getElementById("slide-caption");
-    const freeHitPill = document.getElementById("freehit-pill"), milestonePill = document.getElementById("milestone-pill"), powerPill = document.getElementById("power-pill"), skillPill = document.getElementById("skill-pill");
-    const overlayCard = document.getElementById("overlay-card"), cardTitle = document.getElementById("card-title"), cardDesc = document.getElementById("card-desc");
-    const settingsModal = document.getElementById("settings-modal"), replayBadge = document.getElementById("replay-badge"), shotToggle = document.getElementById("shot-toggle"), bowlTypeGroup = document.getElementById("bowl-type-group"), tickerEl = document.getElementById("ticker");
-
-    function pulseScoreboard() { sbBar.classList.remove("pulse"); void sbBar.offsetWidth; sbBar.classList.add("pulse"); }
-    function runAiCaptainFielding() {
-      if (!aiAutoField || mode === "BOWL") return;
-      const s = stats[mode], left = Math.max(0, maxOvers * 6 - s.balls);
-      let nextSet = "POWERPLAY";
-      if (s.balls < 6 && level === "HARD") nextSet = "SLIP_TRAP";
-      else if (s.balls < 6) nextSet = "POWERPLAY";
-      else if (left <= 6) nextSet = "DEATH";
-      else if (sixStreak >= 2 || powerBoost) nextSet = "DEFENSIVE";
-      else if (s.wkts >= 2 || (mode === "CHASE" && (s.target - s.runs) > left * 2.2)) nextSet = "ATTACK";
-      else if (pitchType === "DRY") nextSet = "SPIN_RING";
-      if (nextSet !== currentFieldSet) { applyFieldSet(nextSet); toastEl.textContent = `AI CAPTAIN FIELD: ${nextSet}`; }
-    }
-    function showSkillBadge(txt) { skillPill.textContent = txt; skillPill.classList.add("show"); clearTimeout(showSkillBadge._t); showSkillBadge._t = setTimeout(() => skillPill.classList.remove("show"), 1100); }
-
-    const HISTORY_KEY = "sbkv_match_history_v1";
-    function saveMatchHistory(resultTitle) {
-      const s = stats[mode];
-      const entry = { time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), team: TEAMS[selectedTeam].name, mode: `INN ${innings}/${mode}`, score: `${s.runs}-${s.wkts}`, overs: `${Math.floor(s.balls / 6)}.${s.balls % 6}`, maxKph: maxSpeedKph, result: resultTitle };
-      try { const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); list.unshift(entry); localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 8))); } catch (_) {}
-    }
-    function renderMatchHistory() {
-      const el = document.getElementById("history-list"); if (!el) return;
-      let list = []; try { list = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); } catch (_) {}
-      el.innerHTML = list.length ? list.map(m => `<div>• <strong>${m.team}</strong> (${m.mode}) — <strong>${m.score}</strong> [${m.overs} ov, ${m.maxKph} KPH] <span style="color:#fde047;">${m.result}</span></div>`).join("") : "No matches saved yet.";
-    }
-    document.getElementById("settings-btn").onclick = () => { renderMatchHistory(); renderAudioFileChecker(); syncAudioDots(); settingsModal.classList.add("show"); };
-    document.getElementById("close-settings-btn").onclick = () => settingsModal.classList.remove("show");
-    document.getElementById("reload-audio-btn").onclick = () => { if (audioEngine) audioEngine.loadAll(CUSTOM_AUDIO_PATHS); toastEl.textContent = "RELOADING AUDIO..."; };
-    document.getElementById("clear-history-btn").onclick = () => { try { localStorage.removeItem(HISTORY_KEY); } catch (_) {} renderMatchHistory(); };
-
-    function clearReplayState() { replayToken++; clearInterval(replayIntervalId); replayIntervalId = null; if (audioEngine) audioEngine.stopReplayAudio(); inReplay = false; replayBadge.classList.remove("show"); replayBadge.textContent = "STUMP-CAM REPLAY"; }
-    function syncBadges() { freeHitPill.classList.toggle("show", freeHit); powerPill.classList.toggle("show", powerBoost); }
-
-    document.getElementById("vol-slider").oninput = e => { if (audioEngine) audioEngine.volume = Number(e.target.value); };
-    document.getElementById("power-btn").onclick = e => { powerBoost = !powerBoost; e.target.classList.toggle("active", powerBoost); syncBadges(); runAiCaptainFielding(); toastEl.textContent = powerBoost ? "⚡ POWER BOOST ON" : "POWER BOOST OFF"; };
-
-    function paintPlayerKit(p, teamObj) {
-      const hex = "#" + teamObj.color.toString(16).padStart(6, "0");
-      p.userData.jerseyMat.map = makeJerseyTexture(hex, teamObj.stripe, p.userData.jerseyNum || "10");
-      p.userData.jerseyMat.needsUpdate = true;
-      p.userData.helmetMat.color.setHex(teamObj.color);
-    }
-    function applyTeamColors() {
-      const oppKey = selectedTeam === "BENSTOK" ? "BAWNA" : "BENSTOK", myT = TEAMS[selectedTeam], oppT = TEAMS[oppKey];
-      if (mode === "BOWL") { paintPlayerKit(bowler, myT); paintPlayerKit(batter, oppT); paintPlayerKit(keeper, myT); fielders.forEach(f => paintPlayerKit(f, myT)); }
-      else { paintPlayerKit(batter, myT); paintPlayerKit(bowler, oppT); paintPlayerKit(keeper, oppT); fielders.forEach(f => paintPlayerKit(f, oppT)); }
-    }
-
-    function updateHud() {
-      const s = stats[mode], tag = mode === "BOWL" ? "BOWL" : mode === "CHASE" ? "CHASE" : "BAT", left = Math.max(0, maxOvers * 6 - s.balls);
-      const oversFloat = s.balls / 6, crr = oversFloat > 0 ? (s.runs / oversFloat).toFixed(2) : "0.00";
-      innEl.textContent = `INN ${innings}`; roleEl.textContent = `${TEAMS[selectedTeam].name} (${tag})`;
-      scoreEl.textContent = `${s.runs}-${s.wkts}`; oversEl.textContent = `${Math.floor(s.balls / 6)}.${s.balls % 6}`; crrEl.textContent = crr;
-      targetEl.textContent = (mode === "CHASE" || matchTarget !== null) ? String(mode === "CHASE" ? s.target : matchTarget) : "-";
-      if (s.runs > bestScore) { bestScore = s.runs; try { localStorage.setItem("sbkv_best_score", String(bestScore)); } catch (_) {} }
-      bestEl.textContent = String(bestScore);
-      milestonePill.textContent = sixStreak >= 2 ? `🔥 ${sixStreak}x SIX STREAK` : s.runs >= 50 ? "🏆 50+" : s.runs >= 30 ? "⭐ 30+" : "";
-      milestonePill.classList.toggle("show", !!milestonePill.textContent);
-      tickerEl.textContent = (mode === "CHASE" || matchTarget !== null)
-        ? `INN ${innings} • TARGET ${mode === "CHASE" ? s.target : matchTarget} • NEED ${Math.max(0, (mode === "CHASE" ? s.target : matchTarget) - s.runs)} IN ${left}`
-        : `INN ${innings} • ${TEAMS[selectedTeam].name} • ${currentFieldSet} • ${left} BALLS LEFT`;
-      syncBadges(); pulseScoreboard();
-    }
-
-    function setMode(nextMode, keepInnings = false) {
-      clearTimeout(autoBowlTimer); clearReplayState(); autoPlayActive = false; freeHit = false; sixStreak = 0; pendingDelivery = false; runupTimer = 0;
-      if (!keepInnings) { innings = 1; matchTarget = null; inningsSummary = [null, null]; }
-      mode = nextMode;
-      ["bat", "bowl", "chase"].forEach(k => document.getElementById("mode-" + k).classList.toggle("active", nextMode.toLowerCase() === k));
-      pitchPad.classList.toggle("show", mode === "BOWL"); pitchRing.visible = mode === "BOWL"; pitchBeacon.visible = mode === "BOWL";
-      bowlTypeGroup.style.display = mode === "BOWL" ? "flex" : "none"; shotToggle.classList.toggle("hidden", mode === "BOWL");
-      slideControl.classList.toggle("bowling-mode", mode === "BOWL");
-      slideCaption.textContent = mode === "BOWL" ? "BOWL • TAP/SLIDE" : "PLAY • SLIDE BAT";
-      toastEl.textContent = mode === "BOWL" ? "DRAG RADAR & TAP/SLIDE TO BOWL" : "TAP/SLIDE BATTER TO PLAY";
-      ballsEl.innerHTML = ""; applyTeamColors(); applyBatterHandAndCrease(); runAiCaptainFielding(); updateCamera(true); updateHud(); resetBall();
-    }
-    document.getElementById("mode-bat").onclick = () => { matchFormat = "TWO_INNINGS"; firstInningsRole = "BAT"; setMode("BAT"); };
-    document.getElementById("mode-bowl").onclick = () => { matchFormat = "TWO_INNINGS"; firstInningsRole = "BOWL"; setMode("BOWL"); };
-    document.getElementById("mode-chase").onclick = () => { matchFormat = "CHASE"; setMode("CHASE"); };
-
-    document.getElementById("start-play-btn").onclick = () => {
-      if (audioEngine) audioEngine.ensureCtx(); syncAudioDots();
-      selectedTeam = document.getElementById("menu-team").value; document.getElementById("team-select").value = selectedTeam;
-      maxOvers = Number(document.getElementById("menu-overs").value); document.getElementById("overs-select").value = String(maxOvers);
-      stats.CHASE.maxBalls = maxOvers * 6; stats.CHASE.target = 10 + maxOvers * 8;
-      level = document.getElementById("menu-level").value; document.getElementById("level-select").value = level;
-      camMode = document.getElementById("menu-cam").value; syncCameraUi();
-      applyWeather(document.getElementById("menu-weather").value);
-      const chosen = document.getElementById("menu-mode").value;
-      matchFormat = chosen === "CHASE" ? "CHASE" : "TWO_INNINGS";
-      firstInningsRole = chosen === "BOWL" ? "BOWL" : "BAT";
-      stats.BAT = { runs: 0, wkts: 0, balls: 0 }; stats.BOWL = { runs: 0, wkts: 0, balls: 0 };
-      overStats = { runs: 0, wkts: 0, fours: 0, sixes: 0, extras: 0 };
-      setMode(chosen === "BOWL" ? "BOWL" : chosen === "CHASE" ? "CHASE" : "BAT", false);
-      paused = false; startScreen.classList.add("hidden"); camLogoWrap.classList.remove("hidden"); document.getElementById("rotate-hint").classList.remove("show"); gameStarted = true;
-      updateCamera(true);
-    };
-
-    document.getElementById("home-btn").onclick = () => { clearTimeout(autoBowlTimer); clearReplayState(); autoPlayActive = false; gameStarted = false; settingsModal.classList.remove("show"); camPopover.classList.remove("open"); camLogoWrap.classList.add("hidden"); startScreen.classList.remove("hidden"); };
-    document.getElementById("test-sfx-btn").onclick = () => { playSfx("wicket", false); wobbleStumps(0.22); triggerWicketLogoBlink(); triggerUmpireSignal("OUT"); toastEl.textContent = "SFX + RATTLE TESTED!"; };
-
-    document.getElementById("team-select").onchange = e => { selectedTeam = e.target.value; applyTeamColors(); updateHud(); };
-    document.getElementById("level-select").onchange = e => { level = e.target.value; runAiCaptainFielding(); toastEl.textContent = `LEVEL: ${level}`; };
-    document.getElementById("pitch-select").onchange = e => { pitchType = e.target.value; pitchMat.color.setHex(PITCH_MODES[pitchType].color); runAiCaptainFielding(); toastEl.textContent = `PITCH: ${pitchType}`; };
-    document.getElementById("overs-select").onchange = e => { maxOvers = Number(e.target.value); stats.CHASE.maxBalls = maxOvers * 6; stats.CHASE.target = 10 + maxOvers * 8; updateHud(); };
-    document.getElementById("mute-btn").onclick = e => { muted = !muted; if (audioEngine) { audioEngine.muted = muted; if (muted) audioEngine.stopReplayAudio(); } e.target.textContent = muted ? "SFX: OFF" : "SFX: ON"; };
-
-    function setBowlType(t) { bowlerType = t; ["fast", "swing", "spin"].forEach(k => document.getElementById("bt-" + k).classList.toggle("active", t.toLowerCase() === k)); }
-    document.getElementById("bt-fast").onclick = () => setBowlType("FAST"); document.getElementById("bt-swing").onclick = () => setBowlType("SWING"); document.getElementById("bt-spin").onclick = () => setBowlType("SPIN");
-
-    function setShotStyle(st) {
-      shotStyle = st;
-      document.getElementById("shot-push").classList.toggle("active", st === "DEFENCE");
-      document.getElementById("shot-stroke").classList.toggle("active", st === "GROUND");
-      document.getElementById("shot-loft").classList.toggle("active", st === "UPPER");
-      toastEl.textContent = `SHOT: ${st}`;
-    }
-    document.getElementById("shot-push").onclick = () => setShotStyle("DEFENCE");
-    document.getElementById("shot-stroke").onclick = () => setShotStyle("GROUND");
-    document.getElementById("shot-loft").onclick = () => setShotStyle("UPPER");
-
-    function setStance(pos, offset) { stanceOffset = offset; applyBatterHandAndCrease(); ["off", "mid", "leg"].forEach(k => document.getElementById("stance-" + k).classList.toggle("active", k === pos)); }
-    document.getElementById("stance-off").onclick = () => setStance("off", -0.35); document.getElementById("stance-mid").onclick = () => setStance("mid", 0); document.getElementById("stance-leg").onclick = () => setStance("leg", 0.35);
-
-    function updateCamera(snap = false) {
-      const followBall = state === "HIT" && !inReplay;
-      const bx = followBall ? ball.position.x * 0.25 : 0, bz = followBall ? ball.position.z * 0.2 : 0;
-      if (camMode === "FRONT") { camDesiredPos.set(bx * 0.5, 6.8, -16.8 + bz * 0.22); camDesiredLook.set(bx * 0.3, 1.5, 5.5); }
-      else if (camMode === "BACK") {
-        if (mode === "BOWL") { camDesiredPos.set(bx * 0.5, 7.2, -16.8 + bz * 0.22); camDesiredLook.set(bx * 0.3, 1.5, 5.5); }
-        else { camDesiredPos.set(bx * 0.55, 7.6, 16.4 + bz * 0.22); camDesiredLook.set(bx * 0.35, 1.55, -3.5); }
-      } else if (camMode === "SIDE") { const sideSign = mode === "BOWL" ? -1 : 1; camDesiredPos.set(sideSign * 19.5, 6.6, bz * 0.38); camDesiredLook.set(0, 1.4, bz * 0.22); }
-      else if (camMode === "LOW") {
-        if (mode === "BOWL") { camDesiredPos.set(1.7, 3.0, -13.6); camDesiredLook.set(0, 1.25, 7.2); }
-        else { camDesiredPos.set(-1.8, 3.2, 13.8); camDesiredLook.set(0, 1.3, -4.2); }
-      } else if (camMode === "TOP") { camDesiredPos.set(bx * 0.2, 41.0, 4.0 + bz * 0.2); camDesiredLook.set(0, 0.2, 0); }
-      if (snap) { camera.position.copy(camDesiredPos); camCurrentLook.copy(camDesiredLook); camera.lookAt(camCurrentLook); }
-    }
-
-    function pushBallLog(label, kind = "") { const d = document.createElement("div"); d.className = "sb-ball " + kind; d.textContent = label; ballsEl.appendChild(d); if (ballsEl.children.length > 6) ballsEl.removeChild(ballsEl.firstChild); }
-
-    function resetBall() {
-      clearReplayState(); state = "IDLE"; aiWillHit = false; shotLofted = false; closeWobbleDone = false; replayFrames = []; pendingDelivery = false; runupTimer = 0;
-      const creaseSign = creaseSide === "ROUND" ? -1 : 1;
-      bowler.position.set(-0.78 * creaseSign, 0, -14.2);
-      bowler.userData.armPivot.rotation.x = 0; bowler.userData.rArmPivot.rotation.x = 0;
-      bowler.userData.bodyPivot.position.y = 0.78; bowler.userData.bodyPivot.rotation.x = 0;
-      syncBallToBowlerHand();
-      prevBallZ = ball.position.z;
-      batter.rotation.set(0, 0, 0); keeper.position.set(0.05, 0, 11.4); keeper.rotation.z = 0; keeperDiveTimer = 0;
-      resetTrail(); resetStumps();
-      fielders.forEach((f, i) => { const c = fielderCoords[i] || [0, 20]; f.position.set(c[0], 0, c[1]); f.rotation.z = 0; f.userData.diveTimer = 0; });
-      updateRadar();
-    }
-
-    function pickSmartAiTarget(levelName, isWide) { if (isWide) { const side = Math.random() > 0.5 ? 1 : -1; currentAiPlan = "WIDE_TRAP"; return new THREE.Vector3(side * 1.48, 0.05, 7.6); } const p = AI_TRAP_PROFILES[levelName] || AI_TRAP_PROFILES.NORMAL, r = Math.random(); if (r < p.baitRate) { currentAiPlan = "BAIT_SHOT"; return new THREE.Vector3((Math.random() - 0.5) * 0.95, 0.05, 5.2 + Math.random() * 1.4); } if (r < p.baitRate + p.trapChance * 0.45) { currentAiPlan = "YORKER_TRAP"; return new THREE.Vector3((Math.random() - 0.5) * 0.28, 0.05, 8.6 + Math.random() * 0.4); } if (r < p.baitRate + p.trapChance * 0.8) { currentAiPlan = "CHANNEL_TRAP"; return new THREE.Vector3(Math.random() > 0.5 ? 0.22 : -0.22, 0.05, 7.2 + Math.random() * 1.0); } currentAiPlan = "SHORT_TRAP"; return new THREE.Vector3((Math.random() - 0.5) * 0.65, 0.05, 4.5 + Math.random() * 0.9); }
-
-    function releaseBallNow() {
-      runAiCaptainFielding();
-      const cfg = LEVELS[level], pm = PITCH_MODES[pitchType], cap = BOWLER_CAPABILITY[level] || BOWLER_CAPABILITY.NORMAL, prof = AI_TRAP_PROFILES[level] || AI_TRAP_PROFILES.NORMAL;
-      state = "BOWLING"; replayFrames = []; closeWobbleDone = false;
-      const roll = Math.random(), isWide = mode !== "BOWL" && roll < 0.05, isNoBall = mode !== "BOWL" && !isWide && roll < 0.09, bowlWide = mode === "BOWL" && Math.abs(pitchTarget.x) > 1.08;
-      const speedMult = (bowlerType === "SPIN" ? 0.74 : bowlerType === "SWING" ? 0.96 : 1.16) * (powerBoost && mode === "BOWL" ? 1.14 : 1);
-      const speed = (cfg.speedBase + Math.random() * cfg.speedVar) * pm.speedMult * (mode === "BOWL" ? speedMult : 1);
-      let target;
-      if (mode === "BOWL") target = pitchTarget.clone();
-      else if (isWide) { const side = Math.random() > 0.5 ? 1 : -1; currentAiPlan = "WIDE_TRAP"; target = new THREE.Vector3(side * 1.48, 0.05, 7.6); }
-      else { const baseTarget = pickSmartAiTarget(level, false), lockToStump = Math.random() < cap.stumpLock; target = new THREE.Vector3(lockToStump ? (Math.random() - 0.5) * cap.xSpread : baseTarget.x, 0.05, Math.random() < cap.yorkerRate ? 8.6 + Math.random() * 0.45 : baseTarget.z); }
-
-      // Release directly from bowler's hand world position (no teleport jump)
-      syncBallToBowlerHand();
-      prevBallZ = ball.position.z;
-      ballVel.copy(target.sub(ball.position).normalize().multiplyScalar(speed));
-      if (mode === "BOWL") { if (bowlerType === "SWING") ballVel.x += (Math.random() > 0.5 ? 1 : -1) * 1.35 * cap.swingBoost; else ballVel.x += (Math.random() - 0.5) * cfg.swing * pm.swingMult; }
-      else if (!isWide) { const swingDir = target.x > 0.08 ? -1 : target.x < -0.08 ? 1 : (Math.random() > 0.5 ? 1 : -1); if (currentAiPlan === "CHANNEL_TRAP" || bowlerType === "SWING") ballVel.x += swingDir * prof.swingAmt * 0.35 * cap.swingBoost; }
-      ball.userData.noBall = isNoBall; ball.userData.wide = isWide || bowlWide; ball.userData.aiPlan = currentAiPlan; ball.userData.bounced = false; ball.userData.spinTurn = (bowlerType === "SPIN" ? 1.1 : 0.3) * cap.spinTurn * (Math.random() > 0.5 ? 1 : -1);
-      aiWillHit = mode === "BOWL" && Math.random() < cfg.aiHitChance * cap.aiHitFactor;
-      const kph = Math.round(speed * 5.2); if (kph > maxSpeedKph) maxSpeedKph = kph; speedEl.textContent = `${kph} KPH`;
-      toastEl.textContent = freeHit ? "⚡ FREE HIT!" : isNoBall ? "NO BALL!" : (isWide || bowlWide) ? "WIDE BALL!" : (mode === "BOWL" ? `${bowlerType} (${creaseSide})!` : "SWIPE / SLIDE BAT!");
-      playSfx("bowl", false);
-    }
-
-    function triggerSlideSwingAnim() {
-      slideControl.classList.remove("swinging"); void slideControl.offsetWidth; slideControl.classList.add("swinging");
-      setTimeout(() => slideControl.classList.remove("swinging"), 380);
-    }
-
-    function deliverBall() {
-      if (!gameStarted || paused || state !== "IDLE" || inReplay || pendingDelivery) return;
-      pendingDelivery = true; runupTimer = 0.55; toastEl.textContent = "BOWLER RUNNING IN...";
-    }
-
-    let slideDrag = null;
-    slideControl.addEventListener("pointerdown", e => {
-      if (!gameStarted || paused || inReplay) return;
-      slideDrag = { startX: e.clientX, moved: false }; slideControl.setPointerCapture(e.pointerId);
-    });
-    slideControl.addEventListener("pointermove", e => {
-      if (!slideDrag) return;
-      const dx = Math.max(-36, Math.min(36, e.clientX - slideDrag.startX));
-      if (Math.abs(dx) > 6) slideDrag.moved = true;
-      slidePuck.style.transform = `translateX(${dx}px)`;
-      if (mode !== "BOWL") { if (dx > 12) setStance("leg", 0.35); else if (dx < -12) setStance("off", -0.35); }
-    });
-    slideControl.addEventListener("pointerup", e => {
-      if (!slideDrag) return;
-      const dx = e.clientX - slideDrag.startX, moved = slideDrag.moved;
-      slideDrag = null; slidePuck.style.transform = "translateX(0px)";
-      if (!gameStarted || paused || inReplay) return;
-      triggerSlideSwingAnim();
-      if (mode === "BOWL") { deliverBall(); return; }
-      autoPlayActive = true; slideCaption.textContent = "AUTO • SLIDE BAT";
-      if (state === "BOWLING" && ball.position.z > 3.6 && ball.position.z < 11.2) executeBatShot(moved ? dx : (Math.random() > 0.5 ? 45 : -45), -40, 140);
-      else deliverBall();
-    });
-
-    let aimDragging = false;
-    function updatePitchAim(clientX, clientY) { const r = pitchRect.getBoundingClientRect(), nx = Math.max(-1, Math.min(1, ((clientX - r.left) / r.width) * 2 - 1)), ny = Math.max(-1, Math.min(1, ((clientY - r.top) / r.height) * 2 - 1)); pitchMarker.style.left = `${(nx + 1) * 50}%`; pitchMarker.style.top = `${(ny + 1) * 50}%`; const tx = nx * 1.35, tz = 2.0 + (ny + 1) * 3.5; pitchTarget.set(tx, 0.05, tz); pitchRing.position.set(tx, 0.065, tz); pitchBeacon.position.set(tx, 0.8, tz); pitchAimText.textContent = `${ny < -0.45 ? "Yorker" : ny > 0.45 ? "Short" : "Good"} • ${Math.abs(nx) > 0.75 ? "WIDE!" : nx < -0.35 ? "Off" : nx > 0.35 ? "Leg" : "Middle"}`; }
-    pitchRect.addEventListener("pointerdown", e => { aimDragging = true; updatePitchAim(e.clientX, e.clientY); pitchRect.setPointerCapture(e.pointerId); }); pitchRect.addEventListener("pointermove", e => { if (aimDragging) updatePitchAim(e.clientX, e.clientY); }); pitchRect.addEventListener("pointerup", () => { aimDragging = false; });
-
-    function executeBatShot(dx, dy, dt) {
-      batSwingTimer = 0.32; batShotType = dx > 28 ? "COVER" : dx < -28 ? "PULL" : "STRAIGHT";
-      swingArcTimer = 0.25; swingArc.position.set(batter.position.x, 1.25, 8.2);
-      triggerSlideSwingAnim();
-      if (state !== "BOWLING" || Math.hypot(dx, dy) < 18) return;
-      if (ball.position.z > 3.6 && ball.position.z < 11.2) {
-        const prof = AI_TRAP_PROFILES[level] || AI_TRAP_PROFILES.NORMAL, timingPct = Math.max(15, Math.min(100, 100 - Math.abs(ball.position.z - 8.4) * 28)); timingEl.style.width = `${timingPct}%`;
-        const tag = ball.position.z < 7.6 ? "EARLY" : ball.position.z > 9.1 ? "LATE" : timingPct >= 82 ? "★ PERFECT" : "GREAT"; showSkillBadge(tag);
-        if (shotStyle !== "DEFENCE" && (ball.userData.aiPlan === "YORKER_TRAP" || ball.userData.aiPlan === "SHORT_TRAP") && timingPct < 34 * prof.hitWindow && Math.random() < 0.45) { ballVel.set((Math.random() - 0.5) * 1.2, -2.5, 16); state = "BOWLING"; toastEl.textContent = "INSIDE EDGE!"; playSfx("hit", false); return; }
-        const pBoost = powerBoost ? 1.16 : 1.0, tBoost = timingPct >= 82 ? 1.1 : 1.0;
-        const dirSign = (dx > 20 ? 1 : dx < -20 ? -1 : (Math.random() > 0.5 ? 1 : -1)) * (batterHand === "LHB" ? -1 : 1);
-        if (shotStyle === "DEFENCE") { shotLofted = false; ballVel.set(dirSign * (2.2 + Math.random() * 2.2), 1.6, -(5.5 + Math.random() * 2.8)); showShotArrow("🛡 PUSH BLOCK"); toastEl.textContent = `PUSH BLOCK • ${tag}!`; }
-        else if (shotStyle === "GROUND") { shotLofted = false; const speedZ = -(25 + Math.min(14, (Math.hypot(dx, dy) / dt) * 12)) * pBoost * tBoost; const speedX = (Math.abs(dx) > 20 ? (dx / 105) * 21 : dirSign * 13) * pBoost; ballVel.set(speedX, 2.0, speedZ); showShotArrow("→ STROKE"); toastEl.textContent = `STROKE SHOT • ${tag}!`; }
-        else { shotLofted = true; const speedZ = -(28 + Math.min(16, (Math.hypot(dx, dy) / dt) * 14)) * pBoost * tBoost; const speedX = (Math.abs(dx) > 20 ? (dx / 105) * 22 : dirSign * 12) * pBoost; ballVel.set(speedX, 15.8 * pBoost * tBoost, speedZ); showShotArrow("↗ LOFT SIX"); toastEl.textContent = `LOFT SHOT • ${tag}!`; }
-        state = "HIT"; sparkMesh.position.copy(ball.position); sparkTimer = 0.22; playSfx("hit", false); triggerHaptic(shotLofted ? "six" : "shot");
-      }
-    }
-
-    let swipeStart = null; const indicator = document.getElementById("swipe-indicator");
-    canvas.addEventListener("pointerdown", e => { if (!gameStarted || paused || mode === "BOWL" || inReplay || e.target.closest(".tv-hud, .batter-slide-control, .scoreboard, .pitch-pad, .style-toggle, .field-radar-wrap, .cam-logo-wrap")) return; swipeStart = { x: e.clientX, y: e.clientY, t: performance.now() }; indicator.style.display = "block"; indicator.style.left = `${e.clientX}px`; indicator.style.top = `${e.clientY}px`; });
-    window.addEventListener("pointerup", e => {
-      if (!swipeStart) return; indicator.style.display = "none"; const dx = e.clientX - swipeStart.x, dy = e.clientY - swipeStart.y, dt = Math.max(60, performance.now() - swipeStart.t); swipeStart = null;
-      if (inReplay || mode === "BOWL") return;
-      executeBatShot(dx, dy, dt);
-    });
-
-    window.addEventListener("keydown", e => {
-      if (!gameStarted) return;
-      if (e.code === "Space") { e.preventDefault(); slideControl.dispatchEvent(new PointerEvent("pointerdown", { clientX: 0, pointerId: 1 })); slideControl.dispatchEvent(new PointerEvent("pointerup", { clientX: 0, pointerId: 1 })); }
-      else if (e.code === "KeyQ") setShotStyle("DEFENCE"); else if (e.code === "KeyE") setShotStyle("GROUND"); else if (e.code === "KeyW") setShotStyle("UPPER");
-      else if (e.code === "KeyA") setStance("off", -0.35); else if (e.code === "KeyD") setStance("leg", 0.35);
-      else if (e.code === "Digit1") setCameraAngle("FRONT", true); else if (e.code === "Digit2") setCameraAngle("BACK", true);
-      else if (e.code === "Digit3") setCameraAngle("SIDE", true); else if (e.code === "Digit4") setCameraAngle("LOW", true); else if (e.code === "Digit5") setCameraAngle("TOP", true);
-    });
-
-    function showSummaryCard(title, extraText, isMatchEnd = false, isInningsBreak = false) {
-      autoPlayActive = false; slideCaption.textContent = mode === "BOWL" ? "BOWL • TAP/SLIDE" : "PLAY • SLIDE BAT";
-      cardTitle.textContent = title; cardDesc.textContent = extraText;
-      document.getElementById("sum-runs").textContent = String(overStats.runs); document.getElementById("sum-wkts").textContent = String(overStats.wkts); document.getElementById("sum-speed").textContent = String(maxSpeedKph);
-      document.getElementById("sum-4s").textContent = String(overStats.fours); document.getElementById("sum-6s").textContent = String(overStats.sixes); document.getElementById("sum-ex").textContent = String(overStats.extras);
-      const contBtn = document.getElementById("card-continue");
-      contBtn.style.display = isMatchEnd ? "none" : "inline-block";
-      contBtn.textContent = isInningsBreak ? "START 2ND INNINGS" : "NEXT OVER";
-      saveMatchHistory(title); overlayCard.classList.add("show");
-    }
-    document.getElementById("card-share").onclick = async () => { const s = stats[mode], text = `SBKV CRICKET — ${TEAMS[selectedTeam].name}: ${s.runs}/${s.wkts} Max ${maxSpeedKph} KPH`; if (navigator.share) await navigator.share({ title: "SBKV CRICKET", text }); else if (navigator.clipboard) { await navigator.clipboard.writeText(text); toastEl.textContent = "SCORE COPIED!"; } };
-
-    function startReplayThenFinish(label, runsAdd, wktAdd, msg, kind = "", opts = {}) {
-      const { isBoundaryReplay = false, isBowledReplay = false } = opts;
-      clearInterval(replayIntervalId); replayIntervalId = null; if (audioEngine) audioEngine.stopReplayAudio();
-      const token = ++replayToken, pending = { label, runsAdd, wktAdd, msg, kind };
-      const frames = replayFrames.length > 4 ? replayFrames.slice() : [{ x: ball.position.x, y: ball.position.y, z: ball.position.z }];
-      inReplay = true; replayIdx = Math.max(0, frames.length - 26);
-      replayBadge.textContent = isBowledReplay ? "LOW STUMP-CAM REPLAY" : "SLOW-MO REPLAY";
-      replayBadge.classList.add("show");
-      if (isBoundaryReplay) playSfx("six", true); else if (isBowledReplay) playSfx("wicket", true);
-      const done = () => {
-        if (token !== replayToken) return; clearInterval(replayIntervalId); replayIntervalId = null;
-        if (audioEngine) audioEngine.stopReplayAudio(); inReplay = false; replayBadge.classList.remove("show"); replayBadge.textContent = "STUMP-CAM REPLAY";
-        updateCamera(true); finishBall(pending.label, pending.runsAdd, pending.wktAdd, pending.msg, pending.kind);
-      };
-      replayIntervalId = setInterval(() => {
-        if (token !== replayToken || paused) return;
-        const fr = frames[replayIdx++]; if (!fr) { done(); return; }
-        ball.position.set(fr.x, fr.y, fr.z);
-        if (isBowledReplay) { camera.position.set(fr.x > 0 ? 1.55 : -1.55, 0.95, 11.4); camera.lookAt(0, 0.8, 9.2); }
-        else { camera.position.set(fr.x * 0.4 + 6, 7.6, fr.z + 11); camera.lookAt(fr.x, fr.y, fr.z); }
-      }, 65);
-    }
-
-    function finishBall(label, runsAdd, wktAdd, msg, kind = "") {
-      const s = stats[mode], isNoBall = !!ball.userData.noBall, isWide = !!ball.userData.wide && state !== "HIT", isExtra = isNoBall || isWide;
-      if (isNoBall) { freeHit = true; runsAdd += 1; overStats.extras += 1; showEventBanner("NO BALL + FREE HIT", "freehit"); triggerUmpireSignal("EXTRA"); playFallbackTone("extra", false); }
-      else if (isWide) { runsAdd += 1; overStats.extras += 1; showEventBanner("WIDE BALL (+1)", "extra"); triggerUmpireSignal("EXTRA"); playFallbackTone("extra", false); }
-      const actualWkt = (freeHit && wktAdd > 0) ? 0 : wktAdd;
-      if (freeHit && wktAdd > 0) { msg = "⚡ FREE HIT! NOT OUT"; showEventBanner("FREE HIT! NOT OUT", "freehit"); }
-      if (!isExtra) { s.balls++; if (actualWkt === 0) freeHit = false; }
-      s.runs += runsAdd; s.wkts += actualWkt; overStats.runs += runsAdd; overStats.wkts += actualWkt;
-      if (runsAdd === 4 && !isExtra) { overStats.fours++; sixStreak = 0; } else if (runsAdd === 6 && !isExtra) { overStats.sixes++; sixStreak++; } else if (actualWkt > 0 || (!isExtra && runsAdd === 0)) sixStreak = 0;
-      ball.userData.wide = false; ball.userData.noBall = false;
-      pushBallLog(isNoBall ? (runsAdd > 1 ? `${runsAdd - 1}NB` : "NB") : isWide ? "WD" : actualWkt ? (label || "W") : label, isExtra ? "ex" : actualWkt ? "w" : kind);
-      toastEl.textContent = msg; updateHud(); runAiCaptainFielding(); resetBall();
-      const maxBalls = maxOvers * 6;
-
-      if (mode === "CHASE" && s.runs >= s.target) { showSummaryCard("CHASE WON!", `Target ${s.target} achieved!`, true, false); return; }
-      if (innings === 2 && matchTarget !== null && s.runs >= matchTarget) { showSummaryCard("MATCH WON!", `Target ${matchTarget} chased in ${innings} innings!`, true, false); return; }
-      if (s.balls >= maxBalls) {
-        if (matchFormat === "TWO_INNINGS" && innings === 1) {
-          inningsSummary[0] = { role: mode, runs: s.runs, wkts: s.wkts }; matchTarget = s.runs + 1;
-          showEventBanner(`2ND INNINGS • TARGET ${matchTarget}`, "innings");
-          showSummaryCard("1ST INNINGS COMPLETE", `Score: ${s.runs}-${s.wkts}. Target for 2nd Innings: ${matchTarget}.`, false, true);
-          return;
-        }
-        if (matchFormat === "TWO_INNINGS" && innings === 2) {
-          inningsSummary[1] = { role: mode, runs: s.runs, wkts: s.wkts };
-          const won = s.runs >= matchTarget;
-          showSummaryCard(won ? "MATCH WON!" : "MATCH LOST!", `Inn 1: ${inningsSummary[0].runs}/${inningsSummary[0].wkts} • Inn 2: ${s.runs}/${s.wkts}`, true, false);
-          return;
-        }
-        showSummaryCard(mode === "CHASE" ? "CHASE FAILED" : "INNINGS COMPLETE", `Final Score: ${s.runs}-${s.wkts}.`, true, false);
-        return;
-      }
-      if (s.balls > 0 && s.balls % 6 === 0 && !isExtra) { if (s.balls / 6 >= maxOvers - 1 && currentFieldSet !== "DEATH") applyFieldSet("DEATH"); showSummaryCard("OVER COMPLETE", `Total: ${s.runs}-${s.wkts}.`, false, false); return; }
-      if (autoPlayActive && mode !== "BOWL") autoBowlTimer = setTimeout(deliverBall, 1000);
-    }
-
-    document.getElementById("card-continue").onclick = () => {
-      overlayCard.classList.remove("show");
-      if (matchFormat === "TWO_INNINGS" && innings === 1 && stats[mode].balls >= maxOvers * 6) {
-        innings = 2; const nextMode = firstInningsRole === "BAT" ? "BOWL" : "BAT";
-        stats[nextMode] = { runs: 0, wkts: 0, balls: 0 }; overStats = { runs: 0, wkts: 0, fours: 0, sixes: 0, extras: 0 };
-        setMode(nextMode, true);
-        if (mode !== "BOWL") { autoPlayActive = true; slideCaption.textContent = "AUTO • SLIDE BAT"; deliverBall(); }
-        return;
-      }
-      ballsEl.innerHTML = ""; overStats = { runs: 0, wkts: 0, fours: 0, sixes: 0, extras: 0 }; updateHud();
-      if (mode !== "BOWL") { autoPlayActive = true; slideCaption.textContent = "AUTO • SLIDE BAT"; deliverBall(); }
-    };
-    document.getElementById("card-reset").onclick = () => {
-      overlayCard.classList.remove("show"); freeHit = false; sixStreak = 0; maxSpeedKph = 0; matchTarget = null; innings = 1; inningsSummary = [null, null];
-      overStats = { runs: 0, wkts: 0, fours: 0, sixes: 0, extras: 0 };
-      stats.BAT = { runs: 0, wkts: 0, balls: 0 }; stats.BOWL = { runs: 0, wkts: 0, balls: 0 }; stats.CHASE = { runs: 0, wkts: 0, balls: 0, target: 10 + maxOvers * 8, maxBalls: maxOvers * 6 };
-      ballsEl.innerHTML = ""; setMode(firstInningsRole === "BOWL" ? "BOWL" : "BAT", false);
-    };
-
-    const clock = new THREE.Clock();
-    function animate() {
-      requestAnimationFrame(animate);
-      try {
-        const dt = Math.min(clock.getDelta(), 0.033), t = clock.elapsedTime, cfg = LEVELS[level];
-        if (crowdCheerTimer > 0) crowdCheerTimer -= dt; const cheerBoost = crowdCheerTimer > 0 ? 1.6 : 1.0;
-        for (let i = 0; i < spectatorCount; i += 3) { const sp = spectatorBase[i], jump = Math.max(0, Math.sin(t * 4.5 * cheerBoost + sp.phase)) * 0.42 * cheerBoost; dummy.position.set(Math.cos(sp.ang) * sp.rad, sp.y + jump, Math.sin(sp.ang) * sp.rad); dummy.lookAt(0, sp.y + jump, 0); dummy.updateMatrix(); spectators.setMatrixAt(i, dummy.matrix); }
-        spectators.instanceMatrix.needsUpdate = true;
-        if (adWaveTimer > 0) { adWaveTimer -= dt; adBoards.forEach((b, i) => { const w = Math.sin(t * 14 - i * 0.5) > 0; b.material.emissive.setHex(w ? adWaveColor : adColors[i % adColors.length]); b.material.emissiveIntensity = w ? 2.2 : 0.35; }); }
-        if (swingArcTimer > 0) { swingArcTimer -= dt; swingArc.material.opacity = (swingArcTimer / 0.25) * 0.72; swingArc.rotation.z += dt * 12; } else swingArc.material.opacity = 0;
-        if (sparkTimer > 0) { sparkTimer -= dt; sparkMesh.material.opacity = sparkTimer / 0.22; sparkMesh.scale.setScalar(1 + (0.22 - sparkTimer) * 6); } else sparkMesh.material.opacity = 0;
-        pitchRing.scale.setScalar(1 + Math.sin(t * 6) * 0.14);
-
-        const breathe = Math.sin(t * 2.8) * 0.022;
-        const readySquat = state === "BOWLING" ? 0.12 : 0.04;
-
-        if (batSwingTimer > 0) {
-          batSwingTimer -= dt;
-          const p = 1 - Math.max(0, batSwingTimer / 0.32);
-          const sCurve = Math.sin(p * Math.PI), follow = Math.sin(Math.min(1, p * 1.25) * Math.PI);
-          batter.userData.bodyPivot.rotation.x = 0.18 * sCurve;
-          batter.userData.headPivot.rotation.x = -0.12 * sCurve;
-          batter.userData.armPivot.rotation.x = -follow * 2.05;
-          batter.userData.lElbow.rotation.x = -0.35 - sCurve * 0.65;
-          batter.userData.rArmPivot.rotation.x = -follow * 1.55;
-          batter.userData.rElbow.rotation.x = -0.5;
-          batter.userData.legL.rotation.x = -0.32 * sCurve; batter.userData.kneeL.rotation.x = 0.42 * sCurve; batter.userData.legR.rotation.x = 0.22 * sCurve;
-          if (batShotType === "COVER") { batter.rotation.y = -follow * 0.62; batter.rotation.z = sCurve * 0.16; }
-          else if (batShotType === "PULL") { batter.rotation.y = follow * 0.78; batter.rotation.z = -sCurve * 0.22; }
-          else { batter.rotation.y = 0; batter.rotation.z = 0; }
-        } else {
-          batter.userData.bodyPivot.position.y = 0.78 - readySquat + breathe;
-          batter.userData.bodyPivot.rotation.x = readySquat * 1.4;
-          batter.userData.legL.rotation.x = -0.18; batter.userData.kneeL.rotation.x = 0.36;
-          batter.userData.legR.rotation.x = 0.14; batter.userData.kneeR.rotation.x = 0.26;
-          batter.userData.armPivot.rotation.x = -0.25 + Math.sin(t * 3.2) * 0.06; batter.userData.lElbow.rotation.x = -0.45;
-          batter.userData.rArmPivot.rotation.x = -0.35 + Math.sin(t * 3.2) * 0.05; batter.userData.rElbow.rotation.x = -0.55;
-          batter.userData.headPivot.rotation.x = -0.12;
-          batter.rotation.y *= 0.84; batter.rotation.z *= 0.84;
-        }
-
-        if (pendingDelivery && !paused && gameStarted) {
-          runupTimer -= dt;
-          const prog = 1 - Math.max(0, runupTimer / 0.55);
-          const stride = t * 24;
-          const leap = prog > 0.72 ? Math.sin(((prog - 0.72) / 0.28) * Math.PI) * 0.48 : 0;
-          bowler.position.z = -14.2 + prog * 4.4;
-          bowler.userData.bodyPivot.position.y = 0.78 + leap;
-          bowler.userData.bodyPivot.rotation.x = 0.22 + (prog > 0.8 ? 0.18 : 0);
-          bowler.userData.legL.rotation.x = Math.sin(stride) * 0.78; bowler.userData.kneeL.rotation.x = Math.max(0, -Math.cos(stride) * 0.85);
-          bowler.userData.legR.rotation.x = -Math.sin(stride) * 0.78; bowler.userData.kneeR.rotation.x = Math.max(0, Math.cos(stride) * 0.85);
-          bowler.userData.armPivot.rotation.x = prog > 0.65 ? -((prog - 0.65) / 0.35) * Math.PI * 2 : Math.sin(stride) * 0.65;
-          bowler.userData.rArmPivot.rotation.x = prog > 0.65 ? -1.4 : -Math.sin(stride) * 0.65;
-
-          // Keep the ball locked inside the bowler's hand during the entire run-up
-          syncBallToBowlerHand();
-          resetTrail();
-
-          if (runupTimer <= 0) {
-            pendingDelivery = false;
-            bowler.userData.bodyPivot.position.y = 0.78; bowler.userData.bodyPivot.rotation.x = 0.1;
-            bowler.userData.legL.rotation.x = 0; bowler.userData.kneeL.rotation.x = 0;
-            bowler.userData.legR.rotation.x = 0; bowler.userData.kneeR.rotation.x = 0;
-            releaseBallNow();
-          }
-        } else {
-          bowler.userData.bodyPivot.position.y = 0.78 + breathe * 0.8;
-          bowler.userData.bodyPivot.rotation.x *= 0.88;
-          bowler.userData.armPivot.rotation.x *= 0.88;
-          bowler.userData.rArmPivot.rotation.x *= 0.88;
-          if (state === "IDLE" && !inReplay) syncBallToBowlerHand();
-        }
-
-        keeper.userData.bodyPivot.position.y = 0.70 + Math.abs(Math.sin(t * 4.2)) * 0.04;
-        keeper.userData.bodyPivot.rotation.x = 0.32;
-        keeper.userData.legL.rotation.x = -0.45; keeper.userData.kneeL.rotation.x = 0.72;
-        keeper.userData.legR.rotation.x = -0.45; keeper.userData.kneeR.rotation.x = 0.72;
-        keeper.userData.armPivot.rotation.x = -0.65; keeper.userData.rArmPivot.rotation.x = -0.65;
-        if (keeperDiveTimer > 0) {
-          keeperDiveTimer -= dt; const dWave = Math.sin((keeperDiveTimer / 0.5) * Math.PI);
-          keeper.rotation.z = dWave * 0.95 * keeperDiveDir; keeper.position.x = 0.05 + dWave * 1.05 * keeperDiveDir;
-        } else { keeper.rotation.z *= 0.82; keeper.position.x += (0.05 - keeper.position.x) * 0.12; }
-
-        if (umpireSignalTimer > 0) { umpireSignalTimer -= dt; if (umpireSignalType === "OUT") umpire.userData.armPivot.rotation.x = -2.6; else if (umpireSignalType === "SIX") umpire.userData.armPivot.rotation.x = -3.1; else umpire.userData.armPivot.rotation.z = -1.4; } else { umpire.userData.armPivot.rotation.x *= 0.85; umpire.userData.armPivot.rotation.z *= 0.85; }
-        if (stumpWobbleTime > 0) { stumpWobbleTime -= dt; const d = Math.max(0, stumpWobbleTime / 0.95); batterStumpGroup.rotation.z = Math.sin(t * 36) * stumpWobbleAmp * d; batterStumpGroup.rotation.x = Math.cos(t * 28) * stumpWobbleAmp * 0.5 * d; } else { batterStumpGroup.rotation.z *= 0.82; batterStumpGroup.rotation.x *= 0.82; }
-        batterStumpPieces.forEach(p => { if (!p.userData.flying) return; p.userData.vel.y -= 15.5 * dt; p.position.addScaledVector(p.userData.vel, dt); p.rotation.x += p.userData.rotVel.x * dt; p.rotation.y += p.userData.rotVel.y * dt; p.rotation.z += p.userData.rotVel.z * dt; if (p.position.y < 0.06) { p.position.y = 0.06; p.userData.vel.y *= -0.42; p.userData.vel.x *= 0.72; p.userData.vel.z *= 0.72; } });
-        floodLights.forEach((fl, idx) => { fl.light.intensity = currentWeather === "DAY" ? 0.3 : (2.1 + Math.sin(t * 2.2 + idx) * 0.22); fl.beam.material.opacity = crowdCheerTimer > 0 ? 0.13 : 0.07; });
-
-        fielders.forEach(f => {
-          if (f.userData.diveTimer > 0) {
-            f.userData.diveTimer -= dt; f.rotation.z = Math.sin((f.userData.diveTimer / 0.45) * Math.PI) * 1.2;
-            f.userData.armPivot.rotation.x = -1.6; f.userData.rArmPivot.rotation.x = -1.6;
-          } else {
-            f.rotation.z *= 0.82;
-            f.userData.bodyPivot.position.y = 0.75 + Math.sin(t * 2.4 + f.userData.phase) * 0.025;
-            f.userData.bodyPivot.rotation.x = state === "BOWLING" ? 0.16 : 0.06;
-            f.userData.kneeL.rotation.x *= 0.85; f.userData.kneeR.rotation.x *= 0.85;
-            f.userData.armPivot.rotation.x *= 0.85; f.userData.rArmPivot.rotation.x *= 0.85;
-          }
+      let audioEngine = null, muted = false, replayToken = 0, replayIntervalId = null;
+      function syncAudioDots() {
+        document.querySelectorAll("#audio-dots .audio-dot").forEach(d => {
+          const k = d.dataset.k;
+          const ok = k === "bowled" ? Boolean(audioEngine && (audioEngine.ready.bowled || audioEngine.ready.wicket)) : Boolean(audioEngine && audioEngine.ready[k]);
+          d.classList.toggle("ready", ok);
         });
+      }
+      function renderAudioFileChecker() {
+        const el = document.getElementById("audio-check-list"); if (!el) return;
+        el.innerHTML = Object.entries(CUSTOM_AUDIO_PATHS).map(([k, p]) => {
+          const ok = !!(audioEngine && audioEngine.ready[k]);
+          return `<div>${ok ? "✅" : "⚠️"} <code>${p}</code> — <strong style="color:${ok ? "#4ade80" : "#fbbf24"};">${ok ? "LOADED" : "FALLBACK"}</strong></div>`;
+        }).join("");
+      }
 
-        if (gameStarted && !paused && !inReplay) {
-          if (state === "BOWLING" && mode === "BOWL" && aiWillHit && ball.position.z > 7.4 && ball.position.z < 9.2) { aiWillHit = false; shotLofted = Math.random() > 0.55; batSwingTimer = 0.32; batShotType = Math.random() > 0.5 ? "COVER" : "PULL"; ballVel.set((Math.random() - 0.5) * 24, shotLofted ? 12.5 : 4.2, -20 - Math.random() * 9); state = "HIT"; toastEl.textContent = "AI BATSMAN HIT!"; playSfx("hit", false); }
-          if (state === "BOWLING" || state === "HIT") {
-            prevBallZ = ball.position.z; ballVel.y -= 9.81 * dt; ball.position.addScaledVector(ballVel, dt);
-            if (state === "HIT" && shotStyle === "DEFENCE") { ballVel.x *= 0.93; ballVel.z *= 0.93; }
-            if (ball.position.y <= 0.2) {
-              ball.position.y = 0.2; const bounceFactor = (state === "HIT" && shotStyle === "GROUND") ? 0.22 : 0.48;
-              ballVel.y = Math.abs(ballVel.y) * bounceFactor;
-              if (state === "HIT" && shotStyle === "DEFENCE") ballVel.z *= 0.52;
-              if (!ball.userData.bounced && state === "BOWLING") { ball.userData.bounced = true; ballVel.x += (ball.userData.spinTurn || 0) * 0.65; }
-            }
-            replayFrames.push({ x: ball.position.x, y: ball.position.y, z: ball.position.z });
-            trailPoints.push(ball.position.clone()); if (trailPoints.length > TRAIL_MAX) trailPoints.shift();
-            for (let i = 0; i < TRAIL_MAX; i++) { const p = trailPoints[i] || ball.position; trailPositions[i * 3] = p.x; trailPositions[i * 3 + 1] = p.y; trailPositions[i * 3 + 2] = p.z; }
-            trailGeo.attributes.position.needsUpdate = true;
-            if (state === "BOWLING" && ball.position.z > 9.9 && keeperDiveTimer <= 0) { keeperDiveTimer = 0.5; keeperDiveDir = ball.position.x >= 0 ? 1 : -1; }
-            if (state === "HIT") { let caught = false, runOut = false; fielders.forEach(f => { const dx = ball.position.x - f.position.x, dz = ball.position.z - f.position.z, dist = Math.hypot(dx, dz); if (dist > 0.5) { f.position.x += (dx / dist) * cfg.fielderSpeed * dt; f.position.z += (dz / dist) * cfg.fielderSpeed * dt; f.userData.legL.rotation.x = Math.sin(t * 20) * 0.55; f.userData.legR.rotation.x = -Math.sin(t * 20) * 0.55; } if (dist < 2.8 && f.userData.diveTimer <= 0) f.userData.diveTimer = 0.45; if (shotLofted && dist < 1.45 && ball.position.y < 2.7) caught = true; if (!shotLofted && shotStyle !== "DEFENCE" && dist < 1.15 && Math.random() < 0.012) runOut = true; }); if (caught) { if (!freeHit) { playSfx("wicket", false); triggerHaptic("wicket"); showEventBanner("CAUGHT OUT!", "out"); triggerWicketLogoBlink(); triggerUmpireSignal("OUT"); } startReplayThenFinish("C", 0, 1, "CAUGHT OUT!", "w", { isBowledReplay: false }); } else if (runOut) { if (!freeHit) { playSfx("wicket", false); triggerHaptic("wicket"); showEventBanner("RUN OUT!", "out"); triggerWicketLogoBlink(); triggerUmpireSignal("OUT"); } startReplayThenFinish("RO", 0, 1, "RUN OUT! DIRECT THROW", "w", { isBowledReplay: false }); } }
-            const crossedStumps = (prevBallZ <= 9.2 && ball.position.z >= 9.2) || Math.abs(ball.position.z - 9.2) < 0.35;
-            if (state === "BOWLING" && !inReplay && !closeWobbleDone && Math.abs(ball.position.z - 9.2) < 0.9 && Math.abs(ball.position.x) >= 0.44 && Math.abs(ball.position.x) < 0.78 && ball.position.y < 1.6) { closeWobbleDone = true; wobbleStumps(0.28); toastEl.textContent = "CLOSE! STUMP RATTLE!"; }
-            if (state === "BOWLING" && !inReplay && crossedStumps && Math.abs(ball.position.x) < 0.46 && ball.position.y < 1.56) { shatterStumps(1, ball.position.x); if (!freeHit) { playSfx("wicket", false); triggerHaptic("wicket"); showEventBanner("OUT! BOWLED", "out"); triggerWicketLogoBlink(); triggerUmpireSignal("OUT"); } startReplayThenFinish("W", 0, 1, "CLEAN BOWLED! STUMPS SHATTERED", "w", { isBowledReplay: true }); }
-            else if (state === "HIT" && shotStyle === "DEFENCE" && (Math.abs(ballVel.z) < 1.8 || ball.position.z < -4)) finishBall(".", 0, 0, "SOLID DEFENCE!");
-            else if (state === "BOWLING" && !inReplay && ball.position.z > 13.5) finishBall(".", 0, 0, ball.userData.wide ? "WIDE BALL (+1)" : ball.userData.noBall ? "NO BALL (+1)" : "DOT BALL");
-            else if (state !== "IDLE" && !inReplay && ball.position.length() > 44) {
-              const isSix = shotLofted && ball.position.y > 2.2, r = state === "HIT" ? (shotStyle === "DEFENCE" ? 0 : isSix ? 6 : 4) : 0;
-              if (r === 6) { triggerLedFlash(0x00ff88); triggerBoundaryWave(0x22c55e); triggerHaptic("six"); showEventBanner("MASSIVE SIX!", "six"); triggerUmpireSignal("SIX"); startReplayThenFinish("6", 6, 0, "MASSIVE SIX!", "six", { isBoundaryReplay: true }); }
-              else if (r === 4) { triggerBoundaryWave(0x38bdf8); showEventBanner("FOUR!", "four"); finishBall("4", 4, 0, "CRISP FOUR!", "four"); }
-              else finishBall(".", 0, 0, "DOT BALL");
-            }
-            updateRadar();
+      class WebAudioEngine {
+        constructor(paths) { this.muted = false; this.volume = 0.9; this.buffers = {}; this.ready = {}; this.ctx = null; this.activeReplayNodes = []; setTimeout(() => this.loadAll(paths), 150); }
+        ensureCtx() { try { if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); } if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {}); } catch (_) {} return this.ctx; }
+        async loadAll(paths) {
+          for (const [k, u] of Object.entries(paths)) {
+            this.ready[k] = false;
+            try { const r = await fetch(u, { cache: "no-store" }); if (!r.ok) continue; const arr = await r.arrayBuffer(); const ctx = this.ensureCtx(); if (ctx && ctx.decodeAudioData) { this.buffers[k] = await ctx.decodeAudioData(arr.slice(0)); this.ready[k] = true; } } catch (_) { this.ready[k] = false; }
           }
-          updateCamera(false); camera.position.lerp(camDesiredPos, 0.12); camCurrentLook.lerp(camDesiredLook, 0.14); camera.lookAt(camCurrentLook);
-        } else if (!gameStarted) { camera.position.set(Math.sin(t * 0.18) * 32, 17, Math.cos(t * 0.18) * 32); camera.lookAt(0, 1, 0); }
-        renderer.render(scene, camera);
-      } catch (err) { bootErrEl.textContent = "Frame Guard: " + err.message; bootErrEl.classList.add("show"); }
+          syncAudioDots(); renderAudioFileChecker();
+        }
+        playBuffer(k, vol = 1, forReplay = false) {
+          if (this.muted) return false; const ctx = this.ensureCtx(), buf = this.buffers[k]; if (!ctx || !buf) return false;
+          try { const src = ctx.createBufferSource(); src.buffer = buf; const gain = ctx.createGain(); gain.gain.value = Math.max(0, Math.min(1, vol * this.volume)); src.connect(gain); gain.connect(ctx.destination); src.start(0); if (forReplay) this.activeReplayNodes.push({ node: src, gain }); return true; } catch (_) { return false; }
+        }
+        playStumpRattle(vol = 0.95, forReplay = false) {
+          if (this.muted) return false;
+          if (this.playBuffer("bowled", vol, forReplay)) return true;
+          const ctx = this.ensureCtx(); if (!ctx) return false;
+          try {
+            const now = ctx.currentTime, v = this.volume * vol;
+            [0, 0.055, 0.115, 0.18].forEach((offset, i) => {
+              const osc = ctx.createOscillator(), gain = ctx.createGain();
+              osc.type = i % 2 === 0 ? "triangle" : "square";
+              osc.frequency.setValueAtTime(560 - i * 85, now + offset);
+              osc.frequency.exponentialRampToValueAtTime(125, now + offset + 0.07);
+              gain.gain.setValueAtTime(0.26 * v, now + offset);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.09);
+              osc.connect(gain); gain.connect(ctx.destination);
+              osc.start(now + offset); osc.stop(now + offset + 0.1);
+              if (forReplay) this.activeReplayNodes.push({ node: osc, gain });
+            });
+            return true;
+          } catch (_) { return false; }
+        }
+        stopReplayAudio() { this.activeReplayNodes.forEach(({ node, gain }) => { try { gain.gain.value = 0; node.stop(0); node.disconnect(); } catch (_) {} }); this.activeReplayNodes = []; }
+      }
+      audioEngine = new WebAudioEngine(CUSTOM_AUDIO_PATHS);
+
+      function playFallbackTone(type, forReplay = false) {
+        if (type === "rattle") { if (audioEngine) audioEngine.playStumpRattle(0.9, forReplay); return; }
+        try {
+          const ctx = audioEngine && audioEngine.ensureCtx(); if (!ctx) return; const now = ctx.currentTime, v = audioEngine.volume;
+          const osc = ctx.createOscillator(), gain = ctx.createGain(); osc.connect(gain); gain.connect(ctx.destination);
+          if (type === "hit") { osc.type = "triangle"; osc.frequency.setValueAtTime(260, now); osc.frequency.exponentialRampToValueAtTime(80, now + 0.08); gain.gain.setValueAtTime(0.28 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12); osc.start(now); osc.stop(now + 0.13); }
+          else if (type === "six") { osc.type = "sine"; osc.frequency.setValueAtTime(420, now); osc.frequency.exponentialRampToValueAtTime(920, now + 0.4); gain.gain.setValueAtTime(0.22 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 1.8); osc.start(now); osc.stop(now + 1.9); if (forReplay) audioEngine.activeReplayNodes.push({ node: osc, gain }); }
+          else if (type === "wicket") { osc.type = "sawtooth"; osc.frequency.setValueAtTime(210, now); osc.frequency.exponentialRampToValueAtTime(48, now + 0.28); gain.gain.setValueAtTime(0.32 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34); osc.start(now); osc.stop(now + 0.36); }
+          else if (type === "extra") { osc.type = "square"; osc.frequency.setValueAtTime(540, now); osc.frequency.setValueAtTime(720, now + 0.08); gain.gain.setValueAtTime(0.12 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22); osc.start(now); osc.stop(now + 0.24); }
+          else { osc.frequency.setValueAtTime(310, now); gain.gain.setValueAtTime(0.07 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12); osc.start(now); osc.stop(now + 0.14); }
+        } catch (_) {}
+      }
+      function playSfx(type, forReplay = false) {
+        if (muted || !audioEngine) return; let played = false;
+        if (type === "six") { const b = audioEngine.playBuffer("boundary", 1, forReplay), c = audioEngine.playBuffer("crowd", 0.85, forReplay); played = !!(b || c); }
+        else if (type === "rattle") { played = audioEngine.playStumpRattle(0.95, forReplay); }
+        else if (type === "wicket") { const r = audioEngine.playStumpRattle(0.95, forReplay), w = audioEngine.playBuffer("wicket", 1, forReplay), c = audioEngine.playBuffer("crowd", 0.65, forReplay); played = !!(r || w || c); }
+        else if (type === "hit") played = audioEngine.playBuffer("batHit", 0.95, false);
+        else if (type === "bowl") played = audioEngine.playBuffer("bowl", 0.75, false);
+        if (!played) playFallbackTone(type, forReplay);
+      }
+      function triggerHaptic(type) { if (!navigator.vibrate) return; if (type === "six") navigator.vibrate([45, 30, 70]); else if (type === "wicket") navigator.vibrate([100, 40, 100, 40, 140]); else navigator.vibrate(25); }
+
+      const FIELD_RADIUS = 74, ROPE_RADIUS = 66, RADAR_MAX_R = 68;
+      const canvas = document.getElementById("scene"), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+      renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.28;
+      const scene = new THREE.Scene(); scene.background = new THREE.Color(0x60a5fa); scene.fog = new THREE.FogExp2(0x93c5fd, 0.0022);
+      const camera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, 0.1, 420);
+      const hemiLight = new THREE.HemisphereLight(0xe0f7ff, 0x1f522d, 1.35); scene.add(hemiLight);
+      const sun = new THREE.DirectionalLight(0xffffff, 2.45); sun.position.set(22, 36, 18); sun.castShadow = true; scene.add(sun);
+
+      function makeFieldTexture() {
+        const c = document.createElement("canvas"); c.width = c.height = 1024; const ctx = c.getContext("2d");
+        for (let i = 0; i < 16; i++) { ctx.fillStyle = i % 2 ? "#318335" : "#266e2b"; ctx.fillRect(0, i * 64, 1024, 64); }
+        ctx.strokeStyle = "rgba(255,255,255,0.58)"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(512, 512, 310, 0, Math.PI * 2); ctx.stroke();
+        return new THREE.CanvasTexture(c);
+      }
+      const outfield = new THREE.Mesh(new THREE.CircleGeometry(FIELD_RADIUS, 72), new THREE.MeshStandardMaterial({ map: makeFieldTexture(), roughness: 0.82 })); outfield.rotation.x = -Math.PI / 2; outfield.receiveShadow = true; scene.add(outfield);
+      const rope = new THREE.Mesh(new THREE.TorusGeometry(ROPE_RADIUS, 0.22, 12, 112), new THREE.MeshStandardMaterial({ color: 0xffffff })); rope.rotation.x = Math.PI / 2; rope.position.y = 0.09; scene.add(rope);
+
+      const adBoards = [], adColors = [0xfacc15, 0xef4444, 0x38bdf8, 0x22c55e, 0xd946ef];
+      for (let i = 0; i < 32; i++) {
+        const ang = (i / 32) * Math.PI * 2;
+        const mat = new THREE.MeshStandardMaterial({ color: adColors[i % adColors.length], emissive: adColors[i % adColors.length], emissiveIntensity: 0.35 });
+        const board = new THREE.Mesh(new THREE.BoxGeometry(6.4, 1.55, 0.45), mat);
+        board.position.set(Math.cos(ang) * (ROPE_RADIUS + 2.1), 0.78, Math.sin(ang) * (ROPE_RADIUS + 2.1));
+        board.lookAt(0, 0.78, 0); scene.add(board); adBoards.push(board);
+      }
+      let adWaveTimer = 0, adWaveColor = 0x22c55e;
+      function triggerBoundaryWave(colorHex) { adWaveColor = colorHex; adWaveTimer = 2.0; }
+
+      const tiers = [{ r: 74.5, y: 3.0, h: 4.2 }, { r: 79.5, y: 7.2, h: 4.2 }, { r: 84.5, y: 11.4, h: 4.2 }];
+      tiers.forEach((t, idx) => { const stand = new THREE.Mesh(new THREE.CylinderGeometry(t.r + 1.8, t.r, t.h, 72, 1, true), new THREE.MeshStandardMaterial({ color: idx % 2 ? 0x1e293b : 0x0f172a, side: THREE.DoubleSide, roughness: 0.8 })); stand.position.y = t.y; scene.add(stand); });
+
+      const spectatorCount = 1500, spectators = new THREE.InstancedMesh(new THREE.BoxGeometry(0.82, 1.5, 0.7), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 }), spectatorCount);
+      const dummy = new THREE.Object3D(), fanPalette = [0xfacc15, 0xef4444, 0x38bdf8, 0xf8fafc, 0x22c55e, 0xf97316, 0xa855f7], spectatorBase = [];
+      for (let i = 0; i < spectatorCount; i++) { const tier = tiers[i % tiers.length], ang = (i / spectatorCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.035, rad = tier.r + 0.75 + (Math.random() - 0.5) * 1.8, y = tier.y + 1.5; dummy.position.set(Math.cos(ang) * rad, y, Math.sin(ang) * rad); dummy.lookAt(0, y, 0); dummy.updateMatrix(); spectators.setMatrixAt(i, dummy.matrix); spectators.setColorAt(i, new THREE.Color(fanPalette[i % fanPalette.length])); spectatorBase.push({ ang, rad, y, phase: Math.random() * Math.PI * 2 }); }
+      spectators.instanceMatrix.needsUpdate = true; if (spectators.instanceColor) spectators.instanceColor.needsUpdate = true; scene.add(spectators);
+
+      const floodLights = [];
+      function addFloodlight(x, z) {
+        const tower = new THREE.Group();
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.9, 46, 12), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65 })); pole.position.y = 23; tower.add(pole);
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(11.0, 4.6, 1.1), new THREE.MeshStandardMaterial({ color: 0x1e293b })); frame.position.y = 46; frame.lookAt(0, 0, 0); tower.add(frame);
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(10.0, 3.5, 0.42), new THREE.MeshBasicMaterial({ color: 0xfffde7 })); panel.position.set(0, 46, 0.5); panel.lookAt(0, 0, 0); tower.add(panel);
+        const beam = new THREE.Mesh(new THREE.ConeGeometry(20, 52, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff7cc, transparent: true, opacity: 0.06, side: THREE.DoubleSide, depthWrite: false })); beam.position.set(-x * 0.25, 23, -z * 0.25); beam.lookAt(0, 0, 0); beam.rotateX(Math.PI / 2); tower.add(beam);
+        const light = new THREE.PointLight(0xfff4d6, 2.5, 165); light.position.set(0, 45, 0); tower.add(light);
+        tower.position.set(x, 0, z); scene.add(tower); floodLights.push({ light, beam });
+      }
+      [[64,64],[-64,64],[64,-64],[-64,-64]].forEach(([x,z]) => addFloodlight(x,z));
+
+      let currentWeather = "DAY", camMode = "BACK";
+      const camDesiredPos = new THREE.Vector3(0, 8.8, 19.8), camDesiredLook = new THREE.Vector3(0, 1.65, -2.5), camCurrentLook = new THREE.Vector3(0, 1.65, -2.5);
+      const camLogoWrap = document.getElementById("cam-logo-wrap"), camLogoBtn = document.getElementById("cam-logo-btn"), camPopover = document.getElementById("cam-popover"), camActiveLabel = document.getElementById("cam-active-label");
+      const toastEl = document.getElementById("toast-msg");
+
+      function syncCameraUi() {
+        document.getElementById("menu-cam").value = camMode; document.getElementById("cam-select").value = camMode;
+        camActiveLabel.textContent = camMode;
+        document.querySelectorAll("#cam-popover .cam-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.cam === camMode));
+      }
+      camLogoBtn.addEventListener("pointerdown", e => e.stopPropagation());
+      camLogoBtn.addEventListener("click", e => { e.stopPropagation(); camPopover.classList.toggle("open"); });
+      document.getElementById("cam-close-pop").addEventListener("click", e => { e.stopPropagation(); camPopover.classList.remove("open"); });
+      document.addEventListener("click", e => { if (!camLogoWrap.contains(e.target)) camPopover.classList.remove("open"); });
+
+      function applyWeather(w) {
+        currentWeather = w; document.getElementById("menu-weather").value = w; document.getElementById("weather-select").value = w;
+        if (w === "DAY") { scene.background.setHex(0x60a5fa); scene.fog.color.setHex(0x93c5fd); hemiLight.intensity = 1.45; sun.color.setHex(0xffffff); sun.intensity = 2.6; renderer.toneMappingExposure = 1.1; }
+        else if (w === "SUNSET") { scene.background.setHex(0x7c2d12); scene.fog.color.setHex(0xc2410c); hemiLight.intensity = 1.1; sun.color.setHex(0xfb923c); sun.intensity = 2.3; renderer.toneMappingExposure = 1.22; }
+        else { scene.background.setHex(0x070d1f); scene.fog.color.setHex(0x070d1f); hemiLight.intensity = 1.05; sun.color.setHex(0xfff4d6); sun.intensity = 2.15; renderer.toneMappingExposure = 1.28; }
+        floodLights.forEach(fl => { fl.beam.visible = w !== "DAY"; fl.light.intensity = w === "DAY" ? 0.3 : 2.3; });
+      }
+      document.getElementById("weather-select").onchange = e => applyWeather(e.target.value);
+
+      function setCameraAngle(nextCam, showToast = true) {
+        camMode = nextCam; syncCameraUi(); updateCamera(true); camPopover.classList.remove("open");
+        if (showToast) toastEl.textContent = `CAM: ${camMode}`;
+      }
+      document.querySelectorAll("#cam-popover .cam-btn").forEach(btn => btn.addEventListener("click", e => { e.stopPropagation(); setCameraAngle(btn.dataset.cam, true); }));
+      document.getElementById("cam-select").onchange = e => setCameraAngle(e.target.value, true);
+
+      const pitchMat = new THREE.MeshStandardMaterial({ color: 0xc8a97e, roughness: 0.9 });
+      const pitch = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.06, 21.2), pitchMat); pitch.position.set(0, 0.02, 0); pitch.receiveShadow = true; scene.add(pitch);
+      const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      function addPitchLine(w, d, x, z) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.02, d), lineMat); m.position.set(x, 0.055, z); scene.add(m); }
+      addPitchLine(0.08, 21.2, -1.8, 0); addPitchLine(0.08, 21.2, 1.8, 0); addPitchLine(3.8, 0.09, 0, 9.2); addPitchLine(3.8, 0.09, 0, 8.0); addPitchLine(3.8, 0.09, 0, -9.2); addPitchLine(3.8, 0.09, 0, -8.0);
+
+      const pitchRing = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.48, 28), new THREE.MeshBasicMaterial({ color: 0xf0abfc, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })); pitchRing.rotation.x = -Math.PI / 2; pitchRing.position.set(0, 0.065, 5.5); scene.add(pitchRing);
+      const pitchBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.8, 10), new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.45 })); pitchBeacon.position.set(0, 0.9, 5.5); scene.add(pitchBeacon);
+
+      const stumpWoodMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x00e5ff, emissiveIntensity: 0.45, roughness: 0.3, metalness: 0.25 });
+      const bailMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x00e5ff, emissiveIntensity: 0.65, roughness: 0.2 });
+      const stumpObjects = [], batterStumpGroup = new THREE.Group(), batterStumpPieces = [];
+      let stumpWobbleTime = 0, stumpWobbleAmp = 0;
+
+      function createBowlerStumps(zPos) {
+        const g = new THREE.Group(); const base = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.11, 0.28), new THREE.MeshStandardMaterial({ color: 0x0f172a })); base.position.y = 0.05; g.add(base);
+        [-0.27, 0, 0.27].forEach(x => { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.048, 1.56, 14), stumpWoodMat.clone()); s.position.set(x, 0.81, 0); g.add(s); stumpObjects.push(s); });
+        [-0.14, 0.14].forEach(bx => { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.26, 10), bailMat.clone()); b.rotation.z = Math.PI / 2; b.position.set(bx, 1.62, 0); g.add(b); stumpObjects.push(b); });
+        g.position.set(0, 0, zPos); scene.add(g);
+      }
+      createBowlerStumps(-9.2);
+
+      const bBase = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.11, 0.3), new THREE.MeshStandardMaterial({ color: 0x0f172a })); bBase.position.y = 0.05; batterStumpGroup.add(bBase);
+      [-0.27, 0, 0.27].forEach(x => { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.048, 1.56, 14), stumpWoodMat.clone()); s.position.set(x, 0.81, 0); s.userData = { homePos: s.position.clone(), vel: new THREE.Vector3(), rotVel: new THREE.Vector3(), flying: false, isBail: false }; batterStumpGroup.add(s); stumpObjects.push(s); batterStumpPieces.push(s); });
+      [-0.14, 0.14].forEach(bx => { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.26, 10), bailMat.clone()); b.rotation.z = Math.PI / 2; b.position.set(bx, 1.62, 0); b.userData = { homePos: b.position.clone(), vel: new THREE.Vector3(), rotVel: new THREE.Vector3(), flying: false, isBail: true }; batterStumpGroup.add(b); stumpObjects.push(b); batterStumpPieces.push(b); });
+      batterStumpGroup.position.set(0, 0, 9.2); scene.add(batterStumpGroup);
+
+      function resetStumps() { stumpWobbleTime = 0; stumpWobbleAmp = 0; batterStumpGroup.rotation.set(0, 0, 0); batterStumpPieces.forEach(p => { p.position.copy(p.userData.homePos); p.rotation.set(0, 0, p.userData.isBail ? Math.PI / 2 : 0); p.userData.vel.set(0, 0, 0); p.userData.rotVel.set(0, 0, 0); p.userData.flying = false; }); }
+      function wobbleStumps(amp = 0.26) { stumpWobbleTime = 0.95; stumpWobbleAmp = amp; triggerLedFlash(0xfacc15); playSfx("rattle", false); }
+      function shatterStumps(dirZ = 1, impactX = 0) {
+        batterStumpPieces.forEach((p, idx) => {
+          p.userData.flying = true;
+          const spread = (idx - 2) * 2.1 + (impactX >= 0 ? 1.4 : -1.4);
+          p.userData.vel.set(spread + (Math.random() - 0.5) * 2.2, p.userData.isBail ? 7.8 + Math.random() * 2.5 : 4.8 + Math.random() * 3.4, (7.5 + Math.random() * 4.5) * dirZ);
+          p.userData.rotVel.set((Math.random() - 0.5) * 18, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 18);
+        });
+        triggerLedFlash(0xff1744);
+      }
+
+      let crowdCheerTimer = 0, stumpFlashTimer = null;
+      function triggerLedFlash(colorHex = 0xff1744) {
+        clearTimeout(stumpFlashTimer);
+        stumpObjects.forEach(m => { m.material.emissive.setHex(colorHex); m.material.emissiveIntensity = 4.4; });
+        crowdCheerTimer = 2.6;
+        stumpFlashTimer = setTimeout(() => stumpObjects.forEach(m => { m.material.emissive.setHex(0x00e5ff); m.material.emissiveIntensity = 0.45; }), 1150);
+      }
+      function triggerWicketLogoBlink() { const el = document.getElementById("wicket-logo-flash"); el.classList.remove("show"); void el.offsetWidth; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 1650); }
+      function showEventBanner(text, kind) { const el = document.getElementById("event-banner"); el.textContent = text; el.className = `event-banner ${kind} show`; setTimeout(() => el.classList.remove("show"), 1450); }
+      function showShotArrow(label) { const el = document.getElementById("shot-arrow"); el.textContent = label; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 750); }
+
+      function makeJerseyTexture(hexColor, stripeHex, numberText) {
+        const c = document.createElement("canvas"); c.width = c.height = 256; const ctx = c.getContext("2d");
+        ctx.fillStyle = hexColor; ctx.fillRect(0, 0, 256, 256);
+        ctx.fillStyle = stripeHex; ctx.fillRect(0, 0, 256, 26); ctx.fillRect(0, 0, 34, 256); ctx.fillRect(222, 0, 34, 256);
+        ctx.fillStyle = "#ffffff"; ctx.font = "900 92px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.strokeStyle = "rgba(2,6,23,0.75)"; ctx.lineWidth = 8; ctx.strokeText(String(numberText), 128, 142); ctx.fillText(String(numberText), 128, 142);
+        const tex = new THREE.CanvasTexture(c); tex.needsUpdate = true; return tex;
+      }
+
+      function makePlayer(jerseyHex, withBat = false, jerseyNum = 10, stripeHex = "#0f172a", scale = 1.92) {
+        const g = new THREE.Group();
+        const padMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xe0ac69, roughness: 0.6 });
+        const shoeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35 });
+        const gloveMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.35 });
+        const jerseyTex = makeJerseyTexture("#" + jerseyHex.toString(16).padStart(6, "0"), stripeHex, jerseyNum);
+        const jerseyMat = new THREE.MeshStandardMaterial({ map: jerseyTex, roughness: 0.55 });
+        const helmetMat = new THREE.MeshStandardMaterial({ color: jerseyHex, roughness: 0.3, metalness: 0.15 });
+
+        const bodyPivot = new THREE.Group(); bodyPivot.position.y = 0.78; g.add(bodyPivot);
+        const hips = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.28), new THREE.MeshStandardMaterial({ color: jerseyHex, roughness: 0.6 }));
+        bodyPivot.add(hips);
+
+        function buildLeg(xOff) {
+          const hipPivot = new THREE.Group(); hipPivot.position.set(xOff, 0.02, 0);
+          const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.38, 0.2), new THREE.MeshStandardMaterial({ color: jerseyHex, roughness: 0.6 }));
+          thigh.position.y = -0.19; thigh.castShadow = true; hipPivot.add(thigh);
+          const kneePivot = new THREE.Group(); kneePivot.position.y = -0.38;
+          const shin = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.38, 0.19), padMat);
+          shin.position.y = -0.19; shin.castShadow = true; kneePivot.add(shin);
+          const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.09, 0.29), shoeMat);
+          shoe.position.set(0, -0.39, 0.05); kneePivot.add(shoe);
+          hipPivot.add(kneePivot); bodyPivot.add(hipPivot);
+          return { hipPivot, kneePivot };
+        }
+        const leftLeg = buildLeg(-0.14), rightLeg = buildLeg(0.14);
+
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.66, 0.31), jerseyMat);
+        torso.position.y = 0.38; torso.castShadow = true; bodyPivot.add(torso);
+
+        const headPivot = new THREE.Group(); headPivot.position.y = 0.74;
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.1, 10), skinMat); neck.position.y = 0.04; headPivot.add(neck);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 16), skinMat); head.position.y = 0.19; headPivot.add(head);
+        const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.20, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.66), helmetMat); helmet.position.y = 0.22; headPivot.add(helmet);
+        const grill = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.015, 8, 18, Math.PI * 1.1), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.8, roughness: 0.25 }));
+        grill.position.set(0, 0.15, 0.115); grill.rotation.z = Math.PI * 0.95; headPivot.add(grill);
+        bodyPivot.add(headPivot);
+
+        const armPivot = new THREE.Group(); armPivot.position.set(-0.35, 0.64, 0);
+        const lUpper = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.32, 0.14), jerseyMat); lUpper.position.y = -0.14; armPivot.add(lUpper);
+        const lElbow = new THREE.Group(); lElbow.position.y = -0.3;
+        const lFore = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3, 0.12), skinMat); lFore.position.y = -0.15; lElbow.add(lFore);
+        const handAnchor = new THREE.Object3D(); handAnchor.position.set(0, -0.31, 0.06); lElbow.add(handAnchor);
+
+        if (withBat) {
+          const batGroup = new THREE.Group(); batGroup.position.set(0, -0.26, 0.08);
+          const glove = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.18), gloveMat); batGroup.add(glove);
+          const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.36, 10), shoeMat); handle.position.set(0, -0.14, 0.08); handle.rotation.x = 0.32; batGroup.add(handle);
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.02, 0.11), new THREE.MeshStandardMaterial({ color: 0xe6be8a, roughness: 0.42 })); blade.position.set(0, -0.7, 0.31); blade.rotation.x = 0.32; batGroup.add(blade);
+          lElbow.add(batGroup);
+        }
+        armPivot.add(lElbow); bodyPivot.add(armPivot);
+
+        const rArmPivot = new THREE.Group(); rArmPivot.position.set(0.35, 0.64, 0);
+        const rUpper = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.32, 0.14), jerseyMat); rUpper.position.y = -0.14; rArmPivot.add(rUpper);
+        const rElbow = new THREE.Group(); rElbow.position.y = -0.3;
+        const rFore = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3, 0.12), skinMat); rFore.position.y = -0.15; rElbow.add(rFore);
+        rArmPivot.add(rElbow); bodyPivot.add(rArmPivot);
+
+        g.scale.setScalar(scale);
+        g.userData = {
+          jerseyMat, helmetMat, bodyPivot, headPivot,
+          armPivot, lElbow, handAnchor, rArmPivot, rElbow,
+          legL: leftLeg.hipPivot, kneeL: leftLeg.kneePivot,
+          legR: rightLeg.hipPivot, kneeR: rightLeg.kneePivot,
+          diveTimer: 0, jerseyNum, stripeHex, phase: Math.random() * Math.PI * 2, baseScale: scale
+        };
+        return g;
+      }
+
+      const umpire = makePlayer(0x334155, false, "", "#f8fafc", 1.82); umpire.position.set(0, 0, -13.6); umpire.rotation.y = Math.PI; scene.add(umpire);
+      let umpireSignalTimer = 0, umpireSignalType = "NONE";
+      function triggerUmpireSignal(type) { umpireSignalType = type; umpireSignalTimer = 1.4; }
+
+      const keeper = makePlayer(0x2563eb, false, "01", "#facc15", 1.86); keeper.position.set(0.05, 0, 11.4); scene.add(keeper);
+      let keeperDiveTimer = 0, keeperDiveDir = 0;
+
+      const TEAMS = { BENSTOK: { name: "বেনস্টোক XI", color: 0xdc2626, stripe: "#0f172a" }, BAWNA: { name: "বওনা XI", color: 0x2563eb, stripe: "#facc15" } };
+      let selectedTeam = "BENSTOK", batterHand = "RHB", creaseSide = "OVER";
+      const batter = makePlayer(TEAMS.BENSTOK.color, true, "18", TEAMS.BENSTOK.stripe, 2.04); batter.position.set(0.6, 0, 8.3); scene.add(batter);
+      const bowler = makePlayer(TEAMS.BAWNA.color, false, "95", TEAMS.BAWNA.stripe, 1.96); bowler.position.set(-0.78, 0, -14.2); bowler.rotation.y = Math.PI; scene.add(bowler);
+
+      let stanceOffset = 0;
+      function applyBatterHandAndCrease() {
+        const handSign = batterHand === "LHB" ? -1 : 1;
+        batter.scale.set(batter.userData.baseScale * handSign, batter.userData.baseScale, batter.userData.baseScale);
+        batter.position.x = (0.6 + stanceOffset) * handSign;
+        const creaseSign = creaseSide === "ROUND" ? -1 : 1;
+        bowler.position.x = -0.78 * creaseSign;
+        document.getElementById("hand-rhb").classList.toggle("active", batterHand === "RHB");
+        document.getElementById("hand-lhb").classList.toggle("active", batterHand === "LHB");
+        document.getElementById("crease-over").classList.toggle("active", creaseSide === "OVER");
+        document.getElementById("crease-round").classList.toggle("active", creaseSide === "ROUND");
+      }
+      document.getElementById("hand-rhb").onclick = () => { batterHand = "RHB"; applyBatterHandAndCrease(); toastEl.textContent = "RIGHT-HAND BATSMAN (RHB)"; };
+      document.getElementById("hand-lhb").onclick = () => { batterHand = "LHB"; applyBatterHandAndCrease(); toastEl.textContent = "LEFT-HAND BATSMAN (LHB)"; };
+      document.getElementById("crease-over").onclick = () => { creaseSide = "OVER"; applyBatterHandAndCrease(); toastEl.textContent = "OVER THE WICKET"; };
+      document.getElementById("crease-round").onclick = () => { creaseSide = "ROUND"; applyBatterHandAndCrease(); toastEl.textContent = "ROUND THE WICKET"; };
+
+      const swingArc = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.95, 24, 1, -0.9, 1.8), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0 }));
+      swingArc.rotation.x = -Math.PI / 2; swingArc.position.set(0, 1.25, 8.2); scene.add(swingArc); let swingArcTimer = 0;
+      const sparkMesh = new THREE.Mesh(new THREE.SphereGeometry(0.52, 12, 12), new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0 })); scene.add(sparkMesh); let sparkTimer = 0;
+
+      const FIELD_SETS = {
+        POWERPLAY: [[-4.5, 14], [-22, 10], [-20, -4], [-10, -16], [10, -16], [21, 1], [12, 18], [52, 9], [-40, 38]],
+        ATTACK:    [[-3.8, 14], [-6.5, 14], [-12, 12], [-21, 9], [-20, -5], [-9, -17], [9, -17], [21, 8], [14, 21]],
+        DEFENSIVE: [[-54, -6], [-24, -52], [24, -52], [54, -3], [52, 17], [-21, 9], [-20, -7], [20, 3], [12, 18]],
+        DEATH:     [[-21, -54], [21, -54], [-52, -12], [54, -6], [35, 43], [-20, 12], [-18, -3], [18, 4], [-12, 20]],
+        SLIP_TRAP: [[-3.8, 14], [-6.0, 14], [-8.0, 14], [-12, 12], [-21, -3], [-9, -17], [9, -17], [21, 7], [16, 22]],
+        SPIN_RING: [[-3.8, 14], [-12, 7], [-21, -5], [-10, -17], [10, -17], [20, 2], [10, 17], [-24, -52], [54, -4]]
+      };
+      let currentFieldSet = "POWERPLAY", fielderCoords = FIELD_SETS.POWERPLAY.map(c => [...c]), aiAutoField = true;
+      const fielderNums = ["16", "08", "24", "33", "45", "77", "11", "88", "04"];
+      const fielders = FIELD_SETS.POWERPLAY.map(([x, z], i) => { const f = makePlayer(TEAMS.BAWNA.color, false, fielderNums[i], TEAMS.BAWNA.stripe, 1.84); f.position.set(x, 0, z); scene.add(f); return f; });
+
+      const radarEl = document.getElementById("field-radar"), radarBallEl = document.getElementById("radar-ball");
+      const radarDots = fielders.map(() => { const d = document.createElement("div"); d.className = "radar-dot"; radarEl.appendChild(d); return d; });
+      function updateRadar() {
+        fielders.forEach((f, i) => { radarDots[i].style.left = `${Math.max(5, Math.min(95, 50 + (f.position.x / RADAR_MAX_R) * 44))}%`; radarDots[i].style.top = `${Math.max(5, Math.min(95, 50 + (f.position.z / RADAR_MAX_R) * 44))}%`; });
+        radarBallEl.style.left = `${Math.max(4, Math.min(96, 50 + (ball.position.x / RADAR_MAX_R) * 44))}%`;
+        radarBallEl.style.top = `${Math.max(4, Math.min(96, 50 + (ball.position.z / RADAR_MAX_R) * 44))}%`;
+      }
+      function applyFieldSet(name) {
+        currentFieldSet = name; fielderCoords = (FIELD_SETS[name] || FIELD_SETS.POWERPLAY).map(c => [...c]);
+        document.getElementById("field-set-select").value = name;
+        fielders.forEach((f, i) => { const c = fielderCoords[i] || [0, 28]; f.position.set(c[0], 0, c[1]); f.rotation.z = 0; f.userData.diveTimer = 0; });
+        updateRadar();
+      }
+      document.getElementById("field-set-select").onchange = e => { applyFieldSet(e.target.value); toastEl.textContent = `FIELD: ${e.target.value}`; };
+      document.getElementById("ai-field-select").onchange = e => { aiAutoField = e.target.value === "ON"; toastEl.textContent = aiAutoField ? "AI AUTO FIELD ON" : "AI AUTO FIELD OFF"; };
+
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.24, 22, 22), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25, metalness: 0.05 })); ball.castShadow = true; scene.add(ball);
+      const TRAIL_MAX = 24, trailPositions = new Float32Array(TRAIL_MAX * 3), trailGeo = new THREE.BufferGeometry(); trailGeo.setAttribute("position", new THREE.BufferAttribute(trailPositions, 3)); scene.add(new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.8 })));
+      let trailPoints = []; function resetTrail() { trailPoints = []; trailPositions.fill(0); trailGeo.attributes.position.needsUpdate = true; }
+
+      const handWorldPos = new THREE.Vector3();
+      function syncBallToBowlerHand() {
+        bowler.updateMatrixWorld(true);
+        if (bowler.userData && bowler.userData.handAnchor) {
+          bowler.userData.handAnchor.getWorldPosition(handWorldPos);
+          ball.position.copy(handWorldPos);
+        } else {
+          ball.position.set(bowler.position.x, 2.2, bowler.position.z + 2.5);
+        }
+        ballVel.set(0, 0, 0);
+      }
+
+      const LEVELS = { NORMAL: { speedBase: 20, speedVar: 4.5, aiHitChance: 0.35, fielderSpeed: 9.2, swing: 0.4 }, MEDIUM: { speedBase: 24, speedVar: 5.5, aiHitChance: 0.55, fielderSpeed: 11.8, swing: 1.0 }, HARD: { speedBase: 28, speedVar: 7.0, aiHitChance: 0.72, fielderSpeed: 14.5, swing: 1.8 } };
+      const PITCH_MODES = { GREEN: { color: 0x6f8f5c, swingMult: 1.5, speedMult: 1.06 }, DRY: { color: 0xb89668, swingMult: 1.9, speedMult: 0.96 }, FLAT: { color: 0xd9be93, swingMult: 0.6, speedMult: 1.12 } };
+      const AI_TRAP_PROFILES = { NORMAL: { trapChance: 0.48, swingAmt: 0.65, baitRate: 0.35, hitWindow: 1.05 }, MEDIUM: { trapChance: 0.66, swingAmt: 1.05, baitRate: 0.24, hitWindow: 0.92 }, HARD: { trapChance: 0.82, swingAmt: 1.55, baitRate: 0.16, hitWindow: 0.78 } };
+      const BOWLER_CAPABILITY = { NORMAL: { stumpLock: 0.48, xSpread: 0.42, yorkerRate: 0.25, swingBoost: 1.0, spinTurn: 0.7, aiHitFactor: 0.68 }, MEDIUM: { stumpLock: 0.68, xSpread: 0.26, yorkerRate: 0.38, swingBoost: 1.35, spinTurn: 1.15, aiHitFactor: 0.5 }, HARD: { stumpLock: 0.86, xSpread: 0.14, yorkerRate: 0.54, swingBoost: 1.75, spinTurn: 1.65, aiHitFactor: 0.34 } };
+      let currentAiPlan = "GOOD_CHANNEL";
+
+      let matchFormat = "TWO_INNINGS", innings = 1, firstInningsRole = "BAT", matchTarget = null, inningsSummary = [null, null];
+      let gameStarted = false, paused = false, powerBoost = false, level = "NORMAL", pitchType = "GREEN", maxOvers = 1, mode = "BAT";
+      let bowlerType = "FAST", shotStyle = "DEFENCE", sixStreak = 0;
+      let autoPlayActive = false, freeHit = false, state = "IDLE", closeWobbleDone = false;
+      let autoBowlTimer = null, batSwingTimer = 0, batShotType = "STRAIGHT", runupTimer = 0, pendingDelivery = false;
+      let ballVel = new THREE.Vector3(), pitchTarget = new THREE.Vector3(0, 0.05, 5.5);
+      let aiWillHit = false, shotLofted = false, maxSpeedKph = 0;
+      let overStats = { runs: 0, wkts: 0, fours: 0, sixes: 0, extras: 0 };
+      let replayFrames = [], replayIdx = 0, inReplay = false, prevBallZ = -9.8;
+      let bestScore = Number(localStorage.getItem("sbkv_best_score") || "0");
+      const stats = { BAT: { runs: 0, wkts: 0, balls: 0 }, BOWL: { runs: 0, wkts: 0, balls: 0 }, CHASE: { runs: 0, wkts: 0, balls: 0, target: 14, maxBalls: 6 } };
+
+      const innEl = document.getElementById("sb-inn"), roleEl = document.getElementById("sb-role"), scoreEl = document.getElementById("sb-score");
+      const oversEl = document.getElementById("sb-overs"), crrEl = document.getElementById("sb-crr"), targetEl = document.getElementById("sb-target");
+      const speedEl = document.getElementById("sb-speed"), bestEl = document.getElementById("sb-best"), ballsEl = document.getElementById("sb-balls");
+      const sbBar = document.getElementById("scoreboard-bar"), timingEl = document.getElementById("timing-fill");
+      const pitchPad = document.getElementById("pitch-pad"), pitchRect = document.getElementById("pitch-rect"), pitchMarker = document.getElementById("pitch-marker"), pitchAimText = document.getElementById("pitch-aim-text");
+      const slideControl = document.getElementById("batter-slide-control"), slidePuck = document.getElementById("slide-batter-puck"), slideCaption = document.getElementById("slide-caption");
+      const freeHitPill = document.getElementById("freehit-pill"), milestonePill = document.getElementById("milestone-pill"), powerPill = document.getElementById("power-pill"), skillPill = document.getElementById("skill-pill");
+      const overlayCard = document.getElementById("overlay-card"), cardTitle = document.getElementById("card-title"), cardDesc = document.getElementById("card-desc");
+      const settingsModal = document.getElementById("settings-modal"), replayBadge = document.getElementById("replay-badge"), shotToggle = document.getElementById("shot-toggle"), bowlTypeGroup = document.getElementById("bowl-type-group"), tickerEl = document.getElementById("ticker");
+
+      function pulseScoreboard() { sbBar.classList.remove("pulse"); void sbBar.offsetWidth; sbBar.classList.add("pulse"); }
+      function runAiCaptainFielding() {
+        if (!aiAutoField || mode === "BOWL") return;
+        const s = stats[mode], left = Math.max(0, maxOvers * 6 - s.balls);
+        let nextSet = "POWERPLAY";
+        if (s.balls < 6 && level === "HARD") nextSet = "SLIP_TRAP";
+        else if (s.balls < 6) nextSet = "POWERPLAY";
+        else if (left <= 6) nextSet = "DEATH";
+        else if (sixStreak >= 2 || powerBoost) nextSet = "DEFENSIVE";
+        else if (s.wkts >= 2 || (mode === "CHASE" && (s.target - s.runs) > left * 2.2)) nextSet = "ATTACK";
+        else if (pitchType === "DRY") nextSet = "SPIN_RING";
+        if (nextSet !== currentFieldSet) { applyFieldSet(nextSet); toastEl.textContent = `AI CAPTAIN FIELD: ${nextSet}`; }
+      }
+      function showSkillBadge(txt) { skillPill.textContent = txt; skillPill.classList.add("show"); clearTimeout(showSkillBadge._t); showSkillBadge._t = setTimeout(() => skillPill.classList.remove("show"), 1100); }
+
+      const HISTORY_KEY = "sbkv_match_history_v1";
+      function saveMatchHistory(resultTitle) {
+        const s = stats[mode];
+        const entry = { time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), team: TEAMS[selectedTeam].name, mode: `INN ${innings}/${mode}`, score: `${s.runs}-${s.wkts}`, overs: `${Math.floor(s.balls / 6)}.${s.balls % 6}`, maxKph: maxSpeedKph, result: resultTitle };
+        try { const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); list.unshift(entry); localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 8))); } catch (_) {}
+      }
+      function renderMatchHistory() {
+        const el = document.getElementById("history-list"); if (!el) return;
+        let list = []; try { list = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); } catch (_) {}
+        el.innerHTML = list.length ? list.map(m => `<div>• <strong>${m.team}</strong> (${m.mode}) — <strong>${m.score}</strong> [${m.overs} ov, ${m.maxKph} KPH] <span style="color:#fde047;">${m.result}</span></div>`).join("") : "No matches saved yet.";
+      }
+      document.getElementById("settings-btn").onclick = () => { renderMatchHistory(); renderAudioFileChecker(); syncAudioDots(); settingsModal.classList.add("show"); };
+      document.getElementById("close-settings-btn").onclick = () => settingsModal.classList.remove("show");
+      document.getElementById("reload-audio-btn").onclick = () => { if (audioEngine) audioEngine.loadAll(CUSTOM_AUDIO_PATHS); toastEl.textContent = "RELOADING AUDIO..."; };
+      document.getElementById("clear-history-btn").onclick = () => { try { localStorage.removeItem(HISTORY_KEY); } catch (_) {} renderMatchHistory(); };
+
+      function clearReplayState() { replayToken++; clearInterval(replayIntervalId); replayIntervalId = null; if (audioEngine) audioEngine.stopReplayAudio(); inReplay = false; replayBadge.classList.remove("show"); replayBadge.textContent = "STUMP-CAM REPLAY"; }
+      function syncBadges() { freeHitPill.classList.toggle("show", freeHit); powerPill.classList.toggle("show", powerBoost); }
+
+      document.getElementById("vol-slider").oninput = e => { if (audioEngine) audioEngine.volume = Number(e.target.value); };
+      document.getElementById("power-btn").onclick = e => { powerBoost = !powerBoost; e.target.classList.toggle("active", powerBoost); syncBadges(); runAiCaptainFielding(); toastEl.textContent = powerBoost ? "⚡ POWER BOOST ON" : "POWER BOOST OFF"; };
+
+      function paintPlayerKit(p, teamObj) {
+        const hex = "#" + teamObj.color.toString(16).padStart(6, "0");
+        p.userData.jerseyMat.map = makeJerseyTexture(hex, teamObj.stripe, p.userData.jerseyNum || "10");
+        p.userData.jerseyMat.needsUpdate = true;
+        p.userData.helmetMat.color.setHex(teamObj.color);
+      }
+      function applyTeamColors() {
+        const oppKey = selectedTeam === "BENSTOK" ? "BAWNA" : "BENSTOK", myT = TEAMS[selectedTeam], oppT = TEAMS[oppKey];
+        if (mode === "BOWL") { paintPlayerKit(bowler, myT); paintPlayerKit(batter, oppT); paintPlayerKit(keeper, myT); fielders.forEach(f => paintPlayerKit(f, myT)); }
+        else { paintPlayerKit(batter, myT); paintPlayerKit(bowler, oppT); paintPlayerKit(keeper, oppT); fielders.forEach(f => paintPlayerKit(f, oppT)); }
+      }
+
+      function updateHud() {
+        const s = stats[mode], tag = mode === "BOWL" ? "BOWL" : mode === "CHASE" ? "CHASE" : "BAT", left = Math.max(0, maxOvers * 6 - s.balls);
+        const oversFloat = s.balls / 6, crr = oversFloat > 0 ? (s.runs / oversFloat).toFixed(2) : "0.00";
+        const activeTarget = mode === "CHASE" ? s.target : (innings === 2 ? matchTarget : null);
+        innEl.textContent = `INN ${innings}`; roleEl.textContent = `${TEAMS[selectedTeam].name} (${tag})`;
+        scoreEl.textContent = `${s.runs}-${s.wkts}`; oversEl.textContent = `${Math.floor(s.balls / 6)}.${s.balls % 6}`; crrEl.textContent = crr;
+        targetEl.textContent = activeTarget !== null ? String(activeTarget) : "-";
+        if (s.runs > bestScore) { bestScore = s.runs; try { localStorage.setItem("sbkv_best_score", String(bestScore)); } catch (_) {} }
+        bestEl.textContent = String(bestScore);
+        milestonePill.textContent = sixStreak >= 2 ? `🔥 ${sixStreak}x SIX STREAK` : s.runs >= 50 ? "🏆 50+" : s.runs >= 30 ? "⭐ 30+" : "";
+        milestonePill.classList.toggle("show", !!milestonePill.textContent);
+        tickerEl.textContent = activeTarget !== null
+          ? `INN ${innings} • TARGET ${activeTarget} • NEED ${Math.max(0, activeTarget - s.runs)} IN ${left}`
+          : `INN ${innings} • ${TEAMS[selectedTeam].name} • ${currentFieldSet} • ${left} BALLS LEFT`;
+        syncBadges(); pulseScoreboard();
+      }
+
+      function setMode(nextMode, keepInnings = false) {
+        clearTimeout(autoBowlTimer); clearReplayState(); autoPlayActive = false; freeHit = false; sixStreak = 0; pendingDelivery = false; runupTimer = 0;
+        if (!keepInnings) { innings = 1; matchTarget = null; inningsSummary = [null, null]; }
+        mode = nextMode;
+        ["bat", "bowl", "chase"].forEach(k => document.getElementById("mode-" + k).classList.toggle("active", nextMode.toLowerCase() === k));
+        pitchPad.classList.toggle("show", mode === "BOWL"); pitchRing.visible = mode === "BOWL"; pitchBeacon.visible = mode === "BOWL";
+        bowlTypeGroup.style.display = mode === "BOWL" ? "flex" : "none"; shotToggle.classList.toggle("hidden", mode === "BOWL");
+        slideControl.classList.toggle("bowling-mode", mode === "BOWL");
+        slideCaption.textContent = mode === "BOWL" ? "BOWL • TAP/SLIDE" : "PLAY • SLIDE BAT";
+        toastEl.textContent = mode === "BOWL" ? "DRAG RADAR & TAP/SLIDE TO BOWL" : "TAP/SLIDE BATTER TO PLAY";
+        ballsEl.innerHTML = ""; applyTeamColors(); applyBatterHandAndCrease(); runAiCaptainFielding(); updateCamera(true); updateHud(); resetBall();
+      }
+      document.getElementById("mode-bat").onclick = () => { matchFormat = "TWO_INNINGS"; firstInningsRole = "BAT"; setMode("BAT"); };
+      document.getElementById("mode-bowl").onclick = () => { matchFormat = "TWO_INNINGS"; firstInningsRole = "BOWL"; setMode("BOWL"); };
+      document.getElementById("mode-chase").onclick = () => { matchFormat = "CHASE"; setMode("CHASE"); };
+
+      document.getElementById("start-play-btn").onclick = () => {
+        if (audioEngine) audioEngine.ensureCtx(); syncAudioDots();
+        selectedTeam = document.getElementById("menu-team").value; document.getElementById("team-select").value = selectedTeam;
+        maxOvers = Number(document.getElementById("menu-overs").value); document.getElementById("overs-select").value = String(maxOvers);
+        stats.CHASE.maxBalls = maxOvers * 6; stats.CHASE.target = 10 + maxOvers * 8;
+        level = document.getElementById("menu-level").value; document.getElementById("level-select").value = level;
+        camMode = document.getElementById("menu-cam").value; syncCameraUi();
+        applyWeather(document.getElementById("menu-weather").value);
+        const chosen = document.getElementById("menu-mode").value;
+        matchFormat = chosen === "CHASE" ? "CHASE" : "TWO_INNINGS";
+        firstInningsRole = chosen === "BOWL" ? "BOWL" : "BAT";
+        stats.BAT = { runs: 0, wkts: 0, balls: 0 }; stats.BOWL = { runs: 0, wkts: 0, balls: 0 };
+        overStats = { runs: 0, wkts: 0, fours: 0, sixes: 0, extras: 0 };
+        setMode(chosen === "BOWL" ? "BOWL" : chosen === "CHASE" ? "CHASE" : "BAT", false);
+        paused = false; startScreen.classList.add("hidden"); camLogoWrap.classList.remove("hidden"); gameStarted = true;
+        updateCamera(true);
+      };
+
+      document.getElementById("home-btn").onclick = () => { clearTimeout(autoBowlTimer); clearReplayState(); autoPlayActive = false; gameStarted = false; settingsModal.classList.remove("show"); camPopover.classList.remove("open"); camLogoWrap.classList.add("hidden"); startScreen.classList.remove("hidden"); };
+      document.getElementById("test-sfx-btn").onclick = () => { playSfx("wicket", false); wobbleStumps(0.22); triggerWicketLogoBlink(); triggerUmpireSignal("OUT"); toastEl.textContent = "SFX + RATTLE TESTED!"; };
+
+      document.getElementById("team-select").onchange = e => { selectedTeam = e.target.value; applyTeamColors(); updateHud(); };
+      document.getElementById("level-select").onchange = e => { level = e.target.value; runAiCaptainFielding(); toastEl.textContent = `LEVEL: ${level}`; };
+      document.getElementById("pitch-select").onchange = e => { pitchType = e.target.value; pitchMat.color.setHex(PITCH_MODES[pitchType].color); runAiCaptainFielding(); toastEl.textContent = `PITCH: ${pitchType}`; };
+      document.getElementById("overs-select").onchange = e => { maxOvers = Number(e.target.value); stats.CHASE.maxBalls = maxOvers * 6; stats.CHASE.target = 10 + maxOvers * 8; updateHud(); };
+      document.getElementById("mute-btn").onclick = e => { muted = !muted; if (audioEngine) { audioEngine.muted = muted; if (muted) audioEngine.stopReplayAudio(); } e.target.textContent = muted ? "SFX: OFF" : "SFX: ON"; };
+
+      function setBowlType(t) { bowlerType = t; ["fast", "swing", "spin"].forEach(k => document.getElementById("bt-" + k).classList.toggle("active", t.toLowerCase() === k)); }
+      document.getElementById("bt-fast").onclick = () => setBowlType("FAST"); document.getElementById("bt-swing").onclick = () => setBowlType("SWING"); document.getElementById("bt-spin").onclick = () => setBowlType("SPIN");
+
+      function setShotStyle(st) {
+        shotStyle = st;
+        document.getElementById("shot-push").classList.toggle("active", st === "DEFENCE");
+        document.getElementById("shot-stroke").classList.toggle("active", st === "GROUND");
+        document.getElementById("shot-loft").classList.toggle("active", st === "UPPER");
+        toastEl.textContent = `SHOT: ${st}`;
+      }
+      document.getElementById("shot-push").onclick = () => setShotStyle("DEFENCE");
+      document.getElementById("shot-stroke").onclick = () => setShotStyle("GROUND");
+      document.getElementById("shot-loft").onclick = () => setShotStyle("UPPER");
+
+      function setStance(pos, offset) { stanceOffset = offset; applyBatterHandAndCrease(); ["off", "mid", "leg"].forEach(k => document.getElementById("stance-" + k).classList.toggle("active", k === pos)); }
+      document.getElementById("stance-off").onclick = () => setStance("off", -0.35); document.getElementById("stance-mid").onclick = () => setStance("mid", 0); document.getElementById("stance-leg").onclick = () => setStance("leg", 0.35);
+
+      function updateCamera(snap = false) {
+        const followBall = state === "HIT" && !inReplay;
+        const bx = followBall ? ball.position.x * 0.28 : 0, bz = followBall ? ball.position.z * 0.22 : 0;
+        if (camMode === "FRONT") { camDesiredPos.set(bx * 0.5, 8.2, -20.2 + bz * 0.22); camDesiredLook.set(bx * 0.3, 1.6, 5.5); }
+        else if (camMode === "BACK") {
+          if (mode === "BOWL") { camDesiredPos.set(bx * 0.5, 8.6, -20.2 + bz * 0.22); camDesiredLook.set(bx * 0.3, 1.6, 5.5); }
+          else { camDesiredPos.set(bx * 0.55, 8.8, 19.8 + bz * 0.22); camDesiredLook.set(bx * 0.35, 1.65, -3.5); }
+        } else if (camMode === "SIDE") { const sideSign = mode === "BOWL" ? -1 : 1; camDesiredPos.set(sideSign * 24.5, 7.6, bz * 0.38); camDesiredLook.set(0, 1.5, bz * 0.22); }
+        else if (camMode === "LOW") {
+          if (mode === "BOWL") { camDesiredPos.set(1.9, 3.4, -15.4); camDesiredLook.set(0, 1.35, 7.2); }
+          else { camDesiredPos.set(-2.0, 3.6, 15.8); camDesiredLook.set(0, 1.4, -4.2); }
+        } else if (camMode === "TOP") { camDesiredPos.set(bx * 0.2, 54.0, 5.0 + bz * 0.2); camDesiredLook.set(0, 0.2, 0); }
+        if (snap) { camera.position.copy(camDesiredPos); camCurrentLook.copy(camDesiredLook); camera.lookAt(camCurrentLook); }
+      }
+
+      function pushBallLog(label, kind = "") { const d = document.createElement("div"); d.className = "sb-ball " + kind; d.textContent = label; ballsEl.appendChild(d); if (ballsEl.children.length > 6) ballsEl.removeChild(ballsEl.firstChild); }
+
+      function resetBall() {
+        clearReplayState(); state = "IDLE"; aiWillHit = false; shotLofted = false; closeWobbleDone = false; replayFrames = []; pendingDelivery = false; runupTimer = 0;
+        const creaseSign = creaseSide === "ROUND" ? -1 : 1;
+        bowler.position.set(-0.78 * creaseSign, 0, -14.2);
+        bowler.userData.armPivot.rotation.x = 0; bowler.userData.rArmPivot.rotation.x = 0;
+        bowler.userData.bodyPivot.position.y = 0.78; bowler.userData.bodyPivot.rotation.x = 0;
+        syncBallToBowlerHand();
+        prevBallZ = ball.position.z;
+        batter.rotation.set(0, 0, 0); keeper.position.set(0.05, 0, 11.4); keeper.rotation.z = 0; keeperDiveTimer = 0;
+        resetTrail(); resetStumps();
+        fielders.forEach((f, i) => { const c = fielderCoords[i] || [0, 28]; f.position.set(c[0], 0, c[1]); f.rotation.z = 0; f.userData.diveTimer = 0; });
+        updateRadar();
+      }
+
+      function pickSmartAiTarget(levelName, isWide) { if (isWide) { const side = Math.random() > 0.5 ? 1 : -1; currentAiPlan = "WIDE_TRAP"; return new THREE.Vector3(side * 1.48, 0.05, 7.6); } const p = AI_TRAP_PROFILES[levelName] || AI_TRAP_PROFILES.NORMAL, r = Math.random(); if (r < p.baitRate) { currentAiPlan = "BAIT_SHOT"; return new THREE.Vector3((Math.random() - 0.5) * 0.95, 0.05, 5.2 + Math.random() * 1.4); } if (r < p.baitRate + p.trapChance * 0.45) { currentAiPlan = "YORKER_TRAP"; return new THREE.Vector3((Math.random() - 0.5) * 0.28, 0.05, 8.6 + Math.random() * 0.4); } if (r < p.baitRate + p.trapChance * 0.8) { currentAiPlan = "CHANNEL_TRAP"; return new THREE.Vector3(Math.random() > 0.5 ? 0.22 : -0.22, 0.05, 7.2 + Math.random() * 1.0); } currentAiPlan = "SHORT_TRAP"; return new THREE.Vector3((Math.random() - 0.5) * 0.65, 0.05, 4.5 + Math.random() * 0.9); }
+
+      function releaseBallNow() {
+        runAiCaptainFielding();
+        const cfg = LEVELS[level], pm = PITCH_MODES[pitchType], cap = BOWLER_CAPABILITY[level] || BOWLER_CAPABILITY.NORMAL, prof = AI_TRAP_PROFILES[level] || AI_TRAP_PROFILES.NORMAL;
+        state = "BOWLING"; replayFrames = []; closeWobbleDone = false;
+        const roll = Math.random(), isWide = mode !== "BOWL" && roll < 0.05, isNoBall = mode !== "BOWL" && !isWide && roll < 0.09, bowlWide = mode === "BOWL" && Math.abs(pitchTarget.x) > 1.08;
+        const speedMult = (bowlerType === "SPIN" ? 0.74 : bowlerType === "SWING" ? 0.96 : 1.16) * (powerBoost && mode === "BOWL" ? 1.14 : 1);
+        const speed = (cfg.speedBase + Math.random() * cfg.speedVar) * pm.speedMult * (mode === "BOWL" ? speedMult : 1);
+        let target;
+        if (mode === "BOWL") target = pitchTarget.clone();
+        else if (isWide) { const side = Math.random() > 0.5 ? 1 : -1; currentAiPlan = "WIDE_TRAP"; target = new THREE.Vector3(side * 1.48, 0.05, 7.6); }
+        else { const baseTarget = pickSmartAiTarget(level, false), lockToStump = Math.random() < cap.stumpLock; target = new THREE.Vector3(lockToStump ? (Math.random() - 0.5) * cap.xSpread : baseTarget.x, 0.05, Math.random() < cap.yorkerRate ? 8.6 + Math.random() * 0.45 : baseTarget.z); }
+
+        syncBallToBowlerHand();
+        prevBallZ = ball.position.z;
+        ballVel.copy(target.sub(ball.position).normalize().multiplyScalar(speed));
+        if (mode === "BOWL") { if (bowlerType === "SWING") ballVel.x += (Math.random() > 0.5 ? 1 : -1) * 1.35 * cap.swingBoost; else ballVel.x += (Math.random() - 0.5) * cfg.swing * pm.swingMult; }
+        else if (!isWide) { const swingDir = target.x > 0.08 ? -1 : target.x < -0.08 ? 1 : (Math.random() > 0.5 ? 1 : -1); if (currentAiPlan === "CHANNEL_TRAP" || bowlerType === "SWING") ballVel.x += swingDir * prof.swingAmt * 0.35 * cap.swingBoost; }
+        ball.userData.noBall = isNoBall; ball.userData.wide = isWide || bowlWide; ball.userData.aiPlan = currentAiPlan; ball.userData.bounced = false; ball.userData.spinTurn = (bowlerType === "SPIN" ? 1.1 : 0.3) * cap.spinTurn * (Math.random() > 0.5 ? 1 : -1);
+        aiWillHit = mode === "BOWL" && Math.random() < cfg.aiHitChance * cap.aiHitFactor;
+        const kph = Math.round(speed * 5.2); if (kph > maxSpeedKph) maxSpeedKph = kph; speedEl.textContent = `${kph} KPH`;
+        toastEl.textContent = freeHit ? "⚡ FREE HIT!" : isNoBall ? "NO BALL!" : (isWide || bowlWide) ? "WIDE BALL!" : (mode === "BOWL" ? `${bowlerType} (${creaseSide})!` : "SWIPE / SLIDE BAT!");
+        playSfx("bowl", false);
+      }
+
+      function triggerSlideSwingAnim() {
+        slideControl.classList.remove("swinging"); void slideControl.offsetWidth; slideControl.classList.add("swinging");
+        setTimeout(() => slideControl.classList.remove("swinging"), 380);
+      }
+
+      function deliverBall() {
+        if (!gameStarted || paused || state !== "IDLE" || inReplay || pendingDelivery) return;
+        pendingDelivery = true; runupTimer = 0.55; toastEl.textContent = "BOWLER RUNNING IN...";
+      }
+
+      function handleSlideAction(dx = 0, moved = false) {
+        if (!gameStarted || paused || inReplay) return;
+        triggerSlideSwingAnim();
+        if (mode === "BOWL") { deliverBall(); return; }
+        autoPlayActive = true; slideCaption.textContent = "AUTO • SLIDE BAT";
+        if (state === "BOWLING" && ball.position.z > 3.6 && ball.position.z < 11.2) executeBatShot(moved ? dx : (Math.random() > 0.5 ? 45 : -45), -40, 140);
+        else deliverBall();
+      }
+
+      let slideDrag = null;
+      slideControl.addEventListener("pointerdown", e => {
+        if (!gameStarted || paused || inReplay) return;
+        slideDrag = { startX: e.clientX, moved: false };
+        try { slideControl.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+      slideControl.addEventListener("pointermove", e => {
+        if (!slideDrag) return;
+        const dx = Math.max(-36, Math.min(36, e.clientX - slideDrag.startX));
+        if (Math.abs(dx) > 6) slideDrag.moved = true;
+        slidePuck.style.transform = `translateX(${dx}px)`;
+        if (mode !== "BOWL") { if (dx > 12) setStance("leg", 0.35); else if (dx < -12) setStance("off", -0.35); }
+      });
+      slideControl.addEventListener("pointerup", e => {
+        if (!slideDrag) return;
+        const dx = e.clientX - slideDrag.startX, moved = slideDrag.moved;
+        slideDrag = null; slidePuck.style.transform = "translateX(0px)";
+        handleSlideAction(dx, moved);
+      });
+
+      let aimDragging = false;
+      function updatePitchAim(clientX, clientY) { const r = pitchRect.getBoundingClientRect(), nx = Math.max(-1, Math.min(1, ((clientX - r.left) / r.width) * 2 - 1)), ny = Math.max(-1, Math.min(1, ((clientY - r.top) / r.height) * 2 - 1)); pitchMarker.style.left = `${(nx + 1) * 50}%`; pitchMarker.style.top = `${(ny + 1) * 50}%`; const tx = nx * 1.35, tz = 2.0 + (ny + 1) * 3.5; pitchTarget.set(tx, 0.05, tz); pitchRing.position.set(tx, 0.065, tz); pitchBeacon.position.set(tx, 0.8, tz); pitchAimText.textContent = `${ny < -0.45 ? "Yorker" : ny > 0.45 ? "Short" : "Good"} • ${Math.abs(nx) > 0.75 ? "WIDE!" : nx < -0.35 ? "Off" : nx > 0.35 ? "Leg" : "Middle"}`; }
+      pitchRect.addEventListener("pointerdown", e => { aimDragging = true; updatePitchAim(e.clientX, e.clientY); try { pitchRect.setPointerCapture(e.pointerId); } catch (_) {} });
+      pitchRect.addEventListener("pointermove", e => { if (aimDragging) updatePitchAim(e.clientX, e.clientY); });
+      pitchRect.addEventListener("pointerup", () => { aimDragging = false; });
+
+      function executeBatShot(dx, dy, dt) {
+        batSwingTimer = 0.32; batShotType = dx > 28 ? "COVER" : dx < -28 ? "PULL" : "STRAIGHT";
+        swingArcTimer = 0.25; swingArc.position.set(batter.position.x, 1.25, 8.2);
+        triggerSlideSwingAnim();
+        if (state !== "BOWLING" || Math.hypot(dx, dy) < 18) return;
+        if (ball.position.z > 3.6 && ball.position.z < 11.2) {
+          const prof = AI_TRAP_PROFILES[level] || AI_TRAP_PROFILES.NORMAL, timingPct = Math.max(15, Math.min(100, 100 - Math.abs(ball.position.z - 8.4) * 28)); timingEl.style.width = `${timingPct}%`;
+          const tag = ball.position.z < 7.6 ? "EARLY" : ball.position.z > 9.1 ? "LATE" : timingPct >= 82 ? "★ PERFECT" : "GREAT"; showSkillBadge(tag);
+          if (shotStyle !== "DEFENCE" && (ball.userData.aiPlan === "YORKER_TRAP" || ball.userData.aiPlan === "SHORT_TRAP") && timingPct < 34 * prof.hitWindow && Math.random() < 0.45) { ballVel.set((Math.random() - 0.5) * 1.2, -2.5, 16); state = "BOWLING"; toastEl.textContent = "INSIDE EDGE!"; playSfx("hit", false); return; }
+          const pBoost = powerBoost ? 1.16 : 1.0, tBoost = timingPct >= 82 ? 1.1 : 1.0;
+          const dirSign = (dx > 20 ? 1 : dx < -20 ? -1 : (Math.random() > 0.5 ? 1 : -1)) * (batterHand === "LHB" ? -1 : 1);
+          if (shotStyle === "DEFENCE") { shotLofted = false; ballVel.set(dirSign * (2.2 + Math.random() * 2.2), 1.6, -(5.5 + Math.random() * 2.8)); showShotArrow("🛡 PUSH BLOCK"); toastEl.textContent = `PUSH BLOCK • ${tag}!`; }
+          else if (shotStyle === "GROUND") { shotLofted = false; const speedZ = -(29 + Math.min(16, (Math.hypot(dx, dy) / dt) * 14)) * pBoost * tBoost; const speedX = (Math.abs(dx) > 20 ? (dx / 105) * 24 : dirSign * 15) * pBoost; ballVel.set(speedX, 2.2, speedZ); showShotArrow("→ STROKE"); toastEl.textContent = `STROKE SHOT • ${tag}!`; }
+          else { shotLofted = true; const speedZ = -(34 + Math.min(18, (Math.hypot(dx, dy) / dt) * 16)) * pBoost * tBoost; const speedX = (Math.abs(dx) > 20 ? (dx / 105) * 26 : dirSign * 14) * pBoost; ballVel.set(speedX, 19.5 * pBoost * tBoost, speedZ); showShotArrow("↗ LOFT SIX"); toastEl.textContent = `LOFT SHOT • ${tag}!`; }
+          state = "HIT"; sparkMesh.position.copy(ball.position); sparkTimer = 0.22; playSfx("hit", false); triggerHaptic(shotLofted ? "six" : "shot");
+        }
+      }
+
+      let swipeStart = null; const indicator = document.getElementById("swipe-indicator");
+      canvas.addEventListener("pointerdown", e => { if (!gameStarted || paused || mode === "BOWL" || inReplay || e.target.closest(".tv-hud, .batter-slide-control, .scoreboard, .pitch-pad, .style-toggle, .field-radar-wrap, .cam-logo-wrap")) return; swipeStart = { x: e.clientX, y: e.clientY, t: performance.now() }; indicator.style.display = "block"; indicator.style.left = `${e.clientX}px`; indicator.style.top = `${e.clientY}px`; });
+      window.addEventListener("pointerup", e => {
+        if (!swipeStart) return; indicator.style.display = "none"; const dx = e.clientX - swipeStart.x, dy = e.clientY - swipeStart.y, dt = Math.max(60, performance.now() - swipeStart.t); swipeStart = null;
+        if (inReplay || mode === "BOWL") return;
+        executeBatShot(dx, dy, dt);
+      });
+
+      window.addEventListener("keydown", e => {
+        if (!gameStarted) return;
+        if (e.code === "Space") { e.preventDefault(); handleSlideAction(0, false); }
+        else if (e.code === "KeyQ") setShotStyle("DEFENCE"); else if (e.code === "KeyE") setShotStyle("GROUND"); else if (e.code === "KeyW") setShotStyle("UPPER");
+        else if (e.code === "KeyA") setStance("off", -0.35); else if (e.code === "KeyD") setStance("leg", 0.35);
+        else if (e.code === "Digit1") setCameraAngle("FRONT", true); else if (e.code === "Digit2") setCameraAngle("BACK", true);
+        else if (e.code === "Digit3") setCameraAngle("SIDE", true); else if (e.code === "Digit4") setCameraAngle("LOW", true); else if (e.code === "Digit5") setCameraAngle("TOP", true);
+      });
+
+      function showSummaryCard(title, extraText, isMatchEnd = false, isInningsBreak = false) {
+        autoPlayActive = false; slideCaption.textContent = mode === "BOWL" ? "BOWL • TAP/SLIDE" : "PLAY • SLIDE BAT";
+        cardTitle.textContent = title; cardDesc.textContent = extraText;
+        document.getElementById("sum-runs").textContent = String(overStats.runs); document.getElementById("sum-wkts").textContent = String(overStats.wkts); document.getElementById("sum-speed").textContent = String(maxSpeedKph);
+        document.getElementById("sum-4s").textContent = String(overStats.fours); document.getElementById("sum-6s").textContent = String(overStats.sixes); document.getElementById("sum-ex").textContent = String(overStats.extras);
+        const contBtn = document.getElementById("card-continue");
+        contBtn.style.display = isMatchEnd ? "none" : "inline-block";
+        contBtn.textContent = isInningsBreak ? "START 2ND INNINGS" : "NEXT OVER";
+        saveMatchHistory(title); overlayCard.classList.add("show");
+      }
+      document.getElementById("card-share").onclick = async () => { const s = stats[mode], text = `SBKV CRICKET — ${TEAMS[selectedTeam].name}: ${s.runs}/${s.wkts} Max ${maxSpeedKph} KPH`; if (navigator.share) await navigator.share({ title: "SBKV CRICKET", text }); else if (navigator.clipboard) { await navigator.clipboard.writeText(text); toastEl.textContent = "SCORE COPIED!"; } };
+
+      function startReplayThenFinish(label, runsAdd, wktAdd, msg, kind = "", opts = {}) {
+        const { isBoundaryReplay = false, isBowledReplay = false } = opts;
+        clearInterval(replayIntervalId); replayIntervalId = null; if (audioEngine) audioEngine.stopReplayAudio();
+        const token = ++replayToken, pending = { label, runsAdd, wktAdd, msg, kind };
+        const frames = replayFrames.length > 4 ? replayFrames.slice() : [{ x: ball.position.x, y: ball.position.y, z: ball.position.z }];
+        inReplay = true; replayIdx = Math.max(0, frames.length - 26);
+        replayBadge.textContent = isBowledReplay ? "LOW STUMP-CAM REPLAY" : "SLOW-MO REPLAY";
+        replayBadge.classList.add("show");
+        if (isBoundaryReplay) playSfx("six", true); else if (isBowledReplay) playSfx("wicket", true);
+        const done = () => {
+          if (token !== replayToken) return; clearInterval(replayIntervalId); replayIntervalId = null;
+          if (audioEngine) audioEngine.stopReplayAudio(); inReplay = false; replayBadge.classList.remove("show"); replayBadge.textContent = "STUMP-CAM REPLAY";
+          updateCamera(true); finishBall(pending.label, pending.runsAdd, pending.wktAdd, pending.msg, pending.kind);
+        };
+        replayIntervalId = setInterval(() => {
+          if (token !== replayToken || paused) return;
+          const fr = frames[replayIdx++]; if (!fr) { done(); return; }
+          ball.position.set(fr.x, fr.y, fr.z);
+          if (isBowledReplay) { camera.position.set(fr.x > 0 ? 1.55 : -1.55, 0.95, 11.4); camera.lookAt(0, 0.8, 9.2); }
+          else { camera.position.set(fr.x * 0.4 + 6, 7.6, fr.z + 11); camera.lookAt(fr.x, fr.y, fr.z); }
+        }, 65);
+      }
+
+      function finishBall(label, runsAdd, wktAdd, msg, kind = "") {
+        const s = stats[mode], isNoBall = !!ball.userData.noBall, isWide = !!ball.userData.wide && state !== "HIT", isExtra = isNoBall || isWide;
+        if (isNoBall) { freeHit = true; runsAdd += 1; overStats.extras += 1; showEventBanner("NO BALL + FREE HIT", "freehit"); triggerUmpireSignal("EXTRA"); playFallbackTone("extra", false); }
+        else if (isWide) { runsAdd += 1; overStats.extras += 1; showEventBanner("WIDE BALL (+1)", "extra"); triggerUmpireSignal("EXTRA"); playFallbackTone("extra", false); }
+        const actualWkt = (freeHit && wktAdd > 0) ? 0 : wktAdd;
+        if (freeHit && wktAdd > 0) { msg = "⚡ FREE HIT! NOT OUT"; showEventBanner("FREE HIT! NOT OUT", "freehit"); }
+        if (!isExtra) { s.balls++; if (actualWkt === 0) freeHit = false; }
+        s.runs += runsAdd; s.wkts += actualWkt; overStats.runs += runsAdd; overStats.wkts += actualWkt;
+        if (runsAdd === 4 && !isExtra) { overStats.fours++; sixStreak = 0; } else if (runsAdd === 6 && !isExtra) { overStats.sixes++; sixStreak++; } else if (actualWkt > 0 || (!isExtra && runsAdd === 0)) sixStreak = 0;
+        ball.userData.wide = false; ball.userData.noBall = false;
+        pushBallLog(isNoBall ? (runsAdd > 1 ? `${runsAdd - 1}NB` : "NB") : isWide ? "WD" : actualWkt ? (label || "W") : label, isExtra ? "ex" : actualWkt ? "w" : kind);
+        toastEl.textContent = msg; updateHud(); runAiCaptainFielding(); resetBall();
+        const maxBalls = maxOvers * 6;
+
+        if (mode === "CHASE" && s.runs >= s.target) { showSummaryCard("CHASE WON!", `Target ${s.target} achieved!`, true, false); return; }
+        if (innings === 2 && matchTarget !== null && s.runs >= matchTarget) { showSummaryCard("MATCH WON!", `Target ${matchTarget} chased in ${innings} innings!`, true, false); return; }
+        if (s.balls >= maxBalls) {
+          if (matchFormat === "TWO_INNINGS" && innings === 1) {
+            inningsSummary[0] = { role: mode, runs: s.runs, wkts: s.wkts }; matchTarget = s.runs + 1;
+            showEventBanner(`2ND INNINGS • TARGET ${matchTarget}`, "innings");
+            showSummaryCard("1ST INNINGS COMPLETE", `Score: ${s.runs}-${s.wkts}. Target for 2nd Innings: ${matchTarget}.`, false, true);
+            return;
+          }
+          if (matchFormat === "TWO_INNINGS" && innings === 2) {
+            inningsSummary[1] = { role: mode, runs: s.runs, wkts: s.wkts };
+            const won = s.runs >= matchTarget;
+            showSummaryCard(won ? "MATCH WON!" : "MATCH LOST!", `Inn 1: ${inningsSummary[0].runs}/${inningsSummary[0].wkts} • Inn 2: ${s.runs}/${s.wkts}`, true, false);
+            return;
+          }
+          showSummaryCard(mode === "CHASE" ? "CHASE FAILED" : "INNINGS COMPLETE", `Final Score: ${s.runs}-${s.wkts}.`, true, false);
+          return;
+        }
+        if (s.balls > 0 && s.balls % 6 === 0 && !isExtra) { if (s.balls / 6 >= maxOvers - 1 && currentFieldSet !== "DEATH") applyFieldSet("DEATH"); showSummaryCard("OVER COMPLETE", `Total: ${s.runs}-${s.wkts}.`, false, false); return; }
+        if (autoPlayActive && mode !== "BOWL") autoBowlTimer = setTimeout(deliverBall, 1000);
+      }
+
+      document.getElementById("card-continue").onclick = () => {
+        overlayCard.classList.remove("show");
+        if (matchFormat === "TWO_INNINGS" && innings === 1 && stats[mode].balls >= maxOvers * 6) {
+          innings = 2; const nextMode = firstInningsRole === "BAT" ? "BOWL" : "BAT";
+          stats[nextMode] = { runs: 0, wkts: 0, balls: 0 }; overStats = { runs: 0, wkts: 0, fours: 0, sixes: 0, extras: 0 };
+          setMode(nextMode, true);
+          if (mode !== "BOWL") { autoPlayActive = true; slideCaption.textContent = "AUTO • SLIDE BAT"; deliverBall(); }
+          return;
+        }
+        ballsEl.innerHTML = ""; overStats = { runs: 0, wkts: 0, fours: 0, sixes: 0, extras: 0 }; updateHud();
+        if (mode !== "BOWL") { autoPlayActive = true; slideCaption.textContent = "AUTO • SLIDE BAT"; deliverBall(); }
+      };
+      document.getElementById("card-reset").onclick = () => {
+        overlayCard.classList.remove("show"); freeHit = false; sixStreak = 0; maxSpeedKph = 0; matchTarget = null; innings = 1; inningsSummary = [null, null];
+        overStats = { runs: 0, wkts: 0, fours: 0, sixes: 0, extras: 0 };
+        stats.BAT = { runs: 0, wkts: 0, balls: 0 }; stats.BOWL = { runs: 0, wkts: 0, balls: 0 }; stats.CHASE = { runs: 0, wkts: 0, balls: 0, target: 10 + maxOvers * 8, maxBalls: maxOvers * 6 };
+        ballsEl.innerHTML = ""; setMode(firstInningsRole === "BOWL" ? "BOWL" : "BAT", false);
+      };
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        try {
+          const dt = Math.min(clock.getDelta(), 0.033), t = clock.elapsedTime, cfg = LEVELS[level];
+          if (crowdCheerTimer > 0) crowdCheerTimer -= dt; const cheerBoost = crowdCheerTimer > 0 ? 1.6 : 1.0;
+          for (let i = 0; i < spectatorCount; i += 3) { const sp = spectatorBase[i], jump = Math.max(0, Math.sin(t * 4.5 * cheerBoost + sp.phase)) * 0.42 * cheerBoost; dummy.position.set(Math.cos(sp.ang) * sp.rad, sp.y + jump, Math.sin(sp.ang) * sp.rad); dummy.lookAt(0, sp.y + jump, 0); dummy.updateMatrix(); spectators.setMatrixAt(i, dummy.matrix); }
+          spectators.instanceMatrix.needsUpdate = true;
+          if (adWaveTimer > 0) { adWaveTimer -= dt; adBoards.forEach((b, i) => { const w = Math.sin(t * 14 - i * 0.5) > 0; b.material.emissive.setHex(w ? adWaveColor : adColors[i % adColors.length]); b.material.emissiveIntensity = w ? 2.2 : 0.35; }); }
+          if (swingArcTimer > 0) { swingArcTimer -= dt; swingArc.material.opacity = (swingArcTimer / 0.25) * 0.72; swingArc.rotation.z += dt * 12; } else swingArc.material.opacity = 0;
+          if (sparkTimer > 0) { sparkTimer -= dt; sparkMesh.material.opacity = sparkTimer / 0.22; sparkMesh.scale.setScalar(1 + (0.22 - sparkTimer) * 6); } else sparkMesh.material.opacity = 0;
+          pitchRing.scale.setScalar(1 + Math.sin(t * 6) * 0.14);
+
+          const breathe = Math.sin(t * 2.8) * 0.022;
+          const readySquat = state === "BOWLING" ? 0.12 : 0.04;
+
+          if (batSwingTimer > 0) {
+            batSwingTimer -= dt;
+            const p = 1 - Math.max(0, batSwingTimer / 0.32);
+            const sCurve = Math.sin(p * Math.PI), follow = Math.sin(Math.min(1, p * 1.25) * Math.PI);
+            batter.userData.bodyPivot.rotation.x = 0.18 * sCurve;
+            batter.userData.headPivot.rotation.x = -0.12 * sCurve;
+            batter.userData.armPivot.rotation.x = -follow * 2.05;
+            batter.userData.lElbow.rotation.x = -0.35 - sCurve * 0.65;
+            batter.userData.rArmPivot.rotation.x = -follow * 1.55;
+            batter.userData.rElbow.rotation.x = -0.5;
+            batter.userData.legL.rotation.x = -0.32 * sCurve; batter.userData.kneeL.rotation.x = 0.42 * sCurve; batter.userData.legR.rotation.x = 0.22 * sCurve;
+            if (batShotType === "COVER") { batter.rotation.y = -follow * 0.62; batter.rotation.z = sCurve * 0.16; }
+            else if (batShotType === "PULL") { batter.rotation.y = follow * 0.78; batter.rotation.z = -sCurve * 0.22; }
+            else { batter.rotation.y = 0; batter.rotation.z = 0; }
+          } else {
+            batter.userData.bodyPivot.position.y = 0.78 - readySquat + breathe;
+            batter.userData.bodyPivot.rotation.x = readySquat * 1.4;
+            batter.userData.legL.rotation.x = -0.18; batter.userData.kneeL.rotation.x = 0.36;
+            batter.userData.legR.rotation.x = 0.14; batter.userData.kneeR.rotation.x = 0.26;
+            batter.userData.armPivot.rotation.x = -0.25 + Math.sin(t * 3.2) * 0.06; batter.userData.lElbow.rotation.x = -0.45;
+            batter.userData.rArmPivot.rotation.x = -0.35 + Math.sin(t * 3.2) * 0.05; batter.userData.rElbow.rotation.x = -0.55;
+            batter.userData.headPivot.rotation.x = -0.12;
+            batter.rotation.y *= 0.84; batter.rotation.z *= 0.84;
+          }
+
+          if (pendingDelivery && !paused && gameStarted) {
+            runupTimer -= dt;
+            const prog = 1 - Math.max(0, runupTimer / 0.55);
+            const stride = t * 24;
+            const leap = prog > 0.72 ? Math.sin(((prog - 0.72) / 0.28) * Math.PI) * 0.48 : 0;
+            bowler.position.z = -14.2 + prog * 4.4;
+            bowler.userData.bodyPivot.position.y = 0.78 + leap;
+            bowler.userData.bodyPivot.rotation.x = 0.22 + (prog > 0.8 ? 0.18 : 0);
+            bowler.userData.legL.rotation.x = Math.sin(stride) * 0.78; bowler.userData.kneeL.rotation.x = Math.max(0, -Math.cos(stride) * 0.85);
+            bowler.userData.legR.rotation.x = -Math.sin(stride) * 0.78; bowler.userData.kneeR.rotation.x = Math.max(0, Math.cos(stride) * 0.85);
+            bowler.userData.armPivot.rotation.x = prog > 0.65 ? -((prog - 0.65) / 0.35) * Math.PI * 2 : Math.sin(stride) * 0.65;
+            bowler.userData.rArmPivot.rotation.x = prog > 0.65 ? -1.4 : -Math.sin(stride) * 0.65;
+
+            syncBallToBowlerHand();
+            resetTrail();
+
+            if (runupTimer <= 0) {
+              pendingDelivery = false;
+              bowler.userData.bodyPivot.position.y = 0.78; bowler.userData.bodyPivot.rotation.x = 0.1;
+              bowler.userData.legL.rotation.x = 0; bowler.userData.kneeL.rotation.x = 0;
+              bowler.userData.legR.rotation.x = 0; bowler.userData.kneeR.rotation.x = 0;
+              releaseBallNow();
+            }
+          } else {
+            bowler.userData.bodyPivot.position.y = 0.78 + breathe * 0.8;
+            bowler.userData.bodyPivot.rotation.x *= 0.88;
+            bowler.userData.armPivot.rotation.x *= 0.88;
+            bowler.userData.rArmPivot.rotation.x *= 0.88;
+            if (state === "IDLE" && !inReplay) syncBallToBowlerHand();
+          }
+
+          keeper.userData.bodyPivot.position.y = 0.70 + Math.abs(Math.sin(t * 4.2)) * 0.04;
+          keeper.userData.bodyPivot.rotation.x = 0.32;
+          keeper.userData.legL.rotation.x = -0.45; keeper.userData.kneeL.rotation.x = 0.72;
+          keeper.userData.legR.rotation.x = -0.45; keeper.userData.kneeR.rotation.x = 0.72;
+          keeper.userData.armPivot.rotation.x = -0.65; keeper.userData.rArmPivot.rotation.x = -0.65;
+          if (keeperDiveTimer > 0) {
+            keeperDiveTimer -= dt; const dWave = Math.sin((keeperDiveTimer / 0.5) * Math.PI);
+            keeper.rotation.z = dWave * 0.95 * keeperDiveDir; keeper.position.x = 0.05 + dWave * 1.05 * keeperDiveDir;
+          } else { keeper.rotation.z *= 0.82; keeper.position.x += (0.05 - keeper.position.x) * 0.12; }
+
+          if (umpireSignalTimer > 0) { umpireSignalTimer -= dt; if (umpireSignalType === "OUT") umpire.userData.armPivot.rotation.x = -2.6; else if (umpireSignalType === "SIX") umpire.userData.armPivot.rotation.x = -3.1; else umpire.userData.armPivot.rotation.z = -1.4; } else { umpire.userData.armPivot.rotation.x *= 0.85; umpire.userData.armPivot.rotation.z *= 0.85; }
+          if (stumpWobbleTime > 0) { stumpWobbleTime -= dt; const d = Math.max(0, stumpWobbleTime / 0.95); batterStumpGroup.rotation.z = Math.sin(t * 36) * stumpWobbleAmp * d; batterStumpGroup.rotation.x = Math.cos(t * 28) * stumpWobbleAmp * 0.5 * d; } else { batterStumpGroup.rotation.z *= 0.82; batterStumpGroup.rotation.x *= 0.82; }
+          batterStumpPieces.forEach(p => { if (!p.userData.flying) return; p.userData.vel.y -= 15.5 * dt; p.position.addScaledVector(p.userData.vel, dt); p.rotation.x += p.userData.rotVel.x * dt; p.rotation.y += p.userData.rotVel.y * dt; p.rotation.z += p.userData.rotVel.z * dt; if (p.position.y < 0.06) { p.position.y = 0.06; p.userData.vel.y *= -0.42; p.userData.vel.x *= 0.72; p.userData.vel.z *= 0.72; } });
+          floodLights.forEach((fl, idx) => { fl.light.intensity = currentWeather === "DAY" ? 0.3 : (2.1 + Math.sin(t * 2.2 + idx) * 0.22); fl.beam.material.opacity = crowdCheerTimer > 0 ? 0.13 : 0.07; });
+
+          fielders.forEach(f => {
+            if (f.userData.diveTimer > 0) {
+              f.userData.diveTimer -= dt; f.rotation.z = Math.sin((f.userData.diveTimer / 0.45) * Math.PI) * 1.2;
+              f.userData.armPivot.rotation.x = -1.6; f.userData.rArmPivot.rotation.x = -1.6;
+            } else {
+              f.rotation.z *= 0.82;
+              f.userData.bodyPivot.position.y = 0.75 + Math.sin(t * 2.4 + f.userData.phase) * 0.025;
+              f.userData.bodyPivot.rotation.x = state === "BOWLING" ? 0.16 : 0.06;
+              f.userData.kneeL.rotation.x *= 0.85; f.userData.kneeR.rotation.x *= 0.85;
+              f.userData.armPivot.rotation.x *= 0.85; f.userData.rArmPivot.rotation.x *= 0.85;
+            }
+          });
+
+          if (gameStarted && !paused && !inReplay) {
+            if (state === "BOWLING" && mode === "BOWL" && aiWillHit && ball.position.z > 7.4 && ball.position.z < 9.2) { aiWillHit = false; shotLofted = Math.random() > 0.55; batSwingTimer = 0.32; batShotType = Math.random() > 0.5 ? "COVER" : "PULL"; ballVel.set((Math.random() - 0.5) * 28, shotLofted ? 14.5 : 4.6, -24 - Math.random() * 10); state = "HIT"; toastEl.textContent = "AI BATSMAN HIT!"; playSfx("hit", false); }
+            if (state === "BOWLING" || state === "HIT") {
+              prevBallZ = ball.position.z; ballVel.y -= 9.81 * dt; ball.position.addScaledVector(ballVel, dt);
+              if (state === "HIT" && shotStyle === "DEFENCE") { ballVel.x *= 0.93; ballVel.z *= 0.93; }
+              if (ball.position.y <= 0.24) {
+                ball.position.y = 0.24; const bounceFactor = (state === "HIT" && shotStyle === "GROUND") ? 0.22 : 0.48;
+                ballVel.y = Math.abs(ballVel.y) * bounceFactor;
+                if (state === "HIT" && shotStyle === "DEFENCE") ballVel.z *= 0.52;
+                if (!ball.userData.bounced && state === "BOWLING") { ball.userData.bounced = true; ballVel.x += (ball.userData.spinTurn || 0) * 0.65; }
+              }
+              replayFrames.push({ x: ball.position.x, y: ball.position.y, z: ball.position.z });
+              trailPoints.push(ball.position.clone()); if (trailPoints.length > TRAIL_MAX) trailPoints.shift();
+              for (let i = 0; i < TRAIL_MAX; i++) { const p = trailPoints[i] || ball.position; trailPositions[i * 3] = p.x; trailPositions[i * 3 + 1] = p.y; trailPositions[i * 3 + 2] = p.z; }
+              trailGeo.attributes.position.needsUpdate = true;
+              if (state === "BOWLING" && ball.position.z > 9.9 && keeperDiveTimer <= 0) { keeperDiveTimer = 0.5; keeperDiveDir = ball.position.x >= 0 ? 1 : -1; }
+              if (state === "HIT") { let caught = false, runOut = false; fielders.forEach(f => { const dx = ball.position.x - f.position.x, dz = ball.position.z - f.position.z, dist = Math.hypot(dx, dz); if (dist > 0.5) { f.position.x += (dx / dist) * cfg.fielderSpeed * dt; f.position.z += (dz / dist) * cfg.fielderSpeed * dt; f.userData.legL.rotation.x = Math.sin(t * 20) * 0.55; f.userData.legR.rotation.x = -Math.sin(t * 20) * 0.55; } if (dist < 3.1 && f.userData.diveTimer <= 0) f.userData.diveTimer = 0.45; if (shotLofted && dist < 1.55 && ball.position.y < 2.9) caught = true; if (!shotLofted && shotStyle !== "DEFENCE" && dist < 1.2 && Math.random() < 0.012) runOut = true; }); if (caught) { if (!freeHit) { playSfx("wicket", false); triggerHaptic("wicket"); showEventBanner("CAUGHT OUT!", "out"); triggerWicketLogoBlink(); triggerUmpireSignal("OUT"); } startReplayThenFinish("C", 0, 1, "CAUGHT OUT!", "w", { isBowledReplay: false }); } else if (runOut) { if (!freeHit) { playSfx("wicket", false); triggerHaptic("wicket"); showEventBanner("RUN OUT!", "out"); triggerWicketLogoBlink(); triggerUmpireSignal("OUT"); } startReplayThenFinish("RO", 0, 1, "RUN OUT! DIRECT THROW", "w", { isBowledReplay: false }); } }
+              const crossedStumps = (prevBallZ <= 9.2 && ball.position.z >= 9.2) || Math.abs(ball.position.z - 9.2) < 0.35;
+              if (state === "BOWLING" && !inReplay && !closeWobbleDone && Math.abs(ball.position.z - 9.2) < 0.9 && Math.abs(ball.position.x) >= 0.44 && Math.abs(ball.position.x) < 0.78 && ball.position.y < 1.65) { closeWobbleDone = true; wobbleStumps(0.28); toastEl.textContent = "CLOSE! STUMP RATTLE!"; }
+              if (state === "BOWLING" && !inReplay && crossedStumps && Math.abs(ball.position.x) < 0.48 && ball.position.y < 1.66) { shatterStumps(1, ball.position.x); if (!freeHit) { playSfx("wicket", false); triggerHaptic("wicket"); showEventBanner("OUT! BOWLED", "out"); triggerWicketLogoBlink(); triggerUmpireSignal("OUT"); } startReplayThenFinish("W", 0, 1, "CLEAN BOWLED! STUMPS SHATTERED", "w", { isBowledReplay: true }); }
+              else if (state === "HIT" && shotStyle === "DEFENCE" && (Math.abs(ballVel.z) < 1.8 || ball.position.z < -4)) finishBall(".", 0, 0, "SOLID DEFENCE!");
+              else if (state === "BOWLING" && !inReplay && ball.position.z > 13.5) finishBall(".", 0, 0, ball.userData.wide ? "WIDE BALL (+1)" : ball.userData.noBall ? "NO BALL (+1)" : "DOT BALL");
+              else if (state !== "IDLE" && !inReplay && ball.position.length() > ROPE_RADIUS - 3) {
+                const isSix = shotLofted && ball.position.y > 2.4, r = state === "HIT" ? (shotStyle === "DEFENCE" ? 0 : isSix ? 6 : 4) : 0;
+                if (r === 6) { triggerLedFlash(0x00ff88); triggerBoundaryWave(0x22c55e); triggerHaptic("six"); showEventBanner("MASSIVE SIX!", "six"); triggerUmpireSignal("SIX"); startReplayThenFinish("6", 6, 0, "MASSIVE SIX!", "six", { isBoundaryReplay: true }); }
+                else if (r === 4) { triggerBoundaryWave(0x38bdf8); showEventBanner("FOUR!", "four"); finishBall("4", 4, 0, "CRISP FOUR!", "four"); }
+                else finishBall(".", 0, 0, "DOT BALL");
+              }
+              updateRadar();
+            }
+            updateCamera(false); camera.position.lerp(camDesiredPos, 0.12); camCurrentLook.lerp(camDesiredLook, 0.14); camera.lookAt(camCurrentLook);
+          } else if (!gameStarted) { camera.position.set(Math.sin(t * 0.18) * 44, 21, Math.cos(t * 0.18) * 44); camera.lookAt(0, 1.5, 0); }
+          renderer.render(scene, camera);
+        } catch (err) { showBootError("Frame Guard: " + err.message); }
+      }
+      applyWeather("DAY"); applyTeamColors(); applyBatterHandAndCrease(); applyFieldSet(currentFieldSet); renderAudioFileChecker(); syncAudioDots(); syncCameraUi(); updateCamera(true); updateHud(); resetBall(); animate();
+      addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight); });
     }
-    applyWeather("DAY"); applyTeamColors(); applyBatterHandAndCrease(); applyFieldSet(currentFieldSet); renderAudioFileChecker(); syncAudioDots(); syncCameraUi(); updateCamera(true); updateHud(); resetBall(); animate();
-    addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight); });
   </script>
 </body>
 </html>
