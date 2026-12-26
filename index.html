@@ -54,64 +54,80 @@
     .creator-promo { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.12); display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 11px; color: #e2e8f0; }
     .creator-promo img { width: 22px; height: 22px; border-radius: 6px; object-fit: cover; }
 
-    .tv-hud { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 14; display: flex; flex-direction: column; align-items: center; gap: 4px; width: min(96vw, 820px); }
-    .tv-strip { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; align-items: center; padding: 5px 12px; border-radius: 999px; background: rgba(15, 23, 42, 0.9); border: 1.5px solid rgba(250, 204, 21, 0.55); }
-    .pill-group { display: flex; gap: 3px; padding: 2px; border-radius: 999px; background: rgba(2,6,23,0.7); }
-    .pill-btn { border: 0; border-radius: 999px; padding: 4px 10px; font-weight: 800; font-size: 10px; background: transparent; color: #cbd5e1; cursor: pointer; }
+    /* Broadcast Top HUD (Screenshot-aligned IDEAL bar top-right + compact controls top-left) */
+    .tv-hud {
+      position: fixed; top: 8px; left: 8px; right: 8px; z-index: 14;
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+      pointer-events: none;
+    }
+    .tv-left-stack { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; max-width: 58vw; }
+    .tv-right-stack { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+    .tv-strip {
+      pointer-events: auto; display: flex; flex-wrap: wrap; gap: 4px; align-items: center;
+      padding: 4px 8px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.86); border: 1px solid rgba(250, 204, 21, 0.55);
+      backdrop-filter: blur(4px);
+    }
+    .pill-group { pointer-events: auto; display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: rgba(2,6,23,0.75); }
+    .pill-btn { border: 0; border-radius: 999px; padding: 4px 9px; font-weight: 800; font-size: 9.5px; background: transparent; color: #cbd5e1; cursor: pointer; }
     .pill-btn.active { background: linear-gradient(135deg, #facc15, #eab308); color: #0f172a; }
     .pill-btn.solid { background: #334155; color: #fff; }
 
-    /* Camera Logo Button + Inside Popover Settings */
-    .cam-logo-wrap { position: fixed; left: 12px; top: 124px; z-index: 18; }
-    .cam-logo-wrap.hidden { display: none; }
-    .cam-logo-btn {
-      width: 48px; height: 48px; border-radius: 50%;
-      border: 2px solid #facc15;
-      background: radial-gradient(circle at 30% 30%, #1e293b, #020617);
-      color: #fde047; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-      cursor: pointer; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
-      transition: transform 0.14s ease, border-color 0.14s ease;
-    }
-    .cam-logo-btn:active { transform: scale(0.94); }
-    .cam-logo-btn span { font-size: 7.5px; font-weight: 900; letter-spacing: 0.06em; line-height: 1; }
-    .cam-popover {
-      display: none; position: absolute; left: 0; top: 56px; width: 158px;
-      padding: 7px; border-radius: 14px;
-      background: rgba(15, 23, 42, 0.96);
-      border: 1.5px solid rgba(250, 204, 21, 0.75);
-      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.65);
-      backdrop-filter: blur(8px);
-    }
-    .cam-popover.open { display: flex; flex-direction: column; gap: 4px; }
-    .cam-popover-head {
-      display: flex; align-items: center; justify-content: space-between;
-      font-size: 8.5px; font-weight: 900; color: #facc15;
-      padding: 0 3px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-    }
-    .cam-btn {
-      display: flex; align-items: center; justify-content: space-between;
-      width: 100%; padding: 6px 8px; border-radius: 9px;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      background: rgba(30, 41, 59, 0.9); color: #e2e8f0;
-      font-size: 9.5px; font-weight: 800; cursor: pointer;
-    }
-    .cam-btn.active { background: linear-gradient(135deg, #facc15, #f59e0b); color: #0f172a; border-color: #fef08a; }
-    .cam-code { font-size: 8px; opacity: 0.85; font-weight: 900; }
-
-    .badge-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; }
-    .pill-tag { display: none; padding: 3px 10px; border-radius: 999px; font-size: 10px; font-weight: 900; }
+    .badge-row { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+    .pill-tag { display: none; padding: 2px 8px; border-radius: 999px; font-size: 9.5px; font-weight: 900; }
     .pill-tag.show { display: inline-block; }
     .pill-tag.skill { background: rgba(2,132,199,0.92); border: 1px solid #bae6fd; }
     .pill-tag.power { background: linear-gradient(90deg, #ea580c, #facc15); color: #0f172a; }
     .pill-tag.freehit { background: linear-gradient(90deg, #9333ea, #ec4899); }
     .pill-tag.streak { background: linear-gradient(90deg, #f59e0b, #ef4444); }
 
-    .timing-wrap { position: relative; width: min(320px, 70vw); height: 11px; pointer-events: none; background: rgba(2,6,23,0.75); border: 1px solid rgba(255,255,255,0.28); border-radius: 999px; overflow: hidden; }
+    .timing-wrap {
+      position: relative; width: min(230px, 42vw); height: 12px; pointer-events: none;
+      background: rgba(2,6,23,0.82); border: 1.5px solid rgba(255,255,255,0.65);
+      border-radius: 4px; overflow: hidden;
+    }
     .timing-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #ef4444, #f59e0b 35%, #22c55e 55%, #f59e0b 75%, #ef4444); transition: width .06s linear; }
-    .timing-label { position: absolute; right: 7px; top: 50%; transform: translateY(-50%); font-size: 8px; font-weight: 900; }
-    .toast-msg { padding: 3px 13px; border-radius: 999px; font-weight: 900; font-size: 11px; pointer-events: none; background: rgba(15,23,42,0.92); border: 1px solid rgba(250,204,21,0.7); color: #fde047; }
+    .timing-label { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 8.5px; font-weight: 900; letter-spacing: 0.08em; text-shadow: 0 1px 3px #000; }
+    .toast-msg { padding: 3px 11px; border-radius: 999px; font-weight: 900; font-size: 10px; pointer-events: none; background: rgba(15,23,42,0.9); border: 1px solid rgba(250,204,21,0.65); color: #fde047; }
 
-    .event-banner { position: fixed; top: 35%; left: 50%; transform: translate(-50%, -50%) scale(0.65); z-index: 30; pointer-events: none; opacity: 0; transition: all 0.2s ease; padding: 9px 22px; border-radius: 16px; font-size: 28px; font-weight: 900; letter-spacing: 0.08em; text-shadow: 0 4px 16px rgba(0,0,0,0.7); }
+    /* Corner Camera Logo Point + Inside Popover Settings */
+    .cam-logo-wrap { position: fixed; left: 8px; top: 54px; z-index: 26; }
+    .cam-logo-wrap.hidden { display: none; }
+    .cam-logo-btn {
+      width: 40px; height: 40px; border-radius: 12px;
+      border: 1.5px solid rgba(250, 204, 21, 0.9);
+      background: rgba(15, 23, 42, 0.92);
+      color: #fde047; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+      cursor: pointer; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+      transition: transform 0.14s ease;
+    }
+    .cam-logo-btn:active { transform: scale(0.93); }
+    .cam-logo-btn span { font-size: 6.8px; font-weight: 900; letter-spacing: 0.05em; line-height: 1; }
+    .cam-popover {
+      display: none; position: absolute; left: 0; top: 46px; width: 162px;
+      padding: 7px; border-radius: 13px;
+      background: rgba(15, 23, 42, 0.98);
+      border: 1.5px solid rgba(250, 204, 21, 0.85);
+      box-shadow: 0 16px 34px rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(8px);
+    }
+    .cam-popover.open { display: flex; flex-direction: column; gap: 4px; }
+    .cam-popover-head {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 8.5px; font-weight: 900; color: #facc15;
+      padding: 0 3px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .cam-btn {
+      display: flex; align-items: center; justify-content: space-between;
+      width: 100%; padding: 6px 8px; border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(30, 41, 59, 0.95); color: #e2e8f0;
+      font-size: 9.5px; font-weight: 800; cursor: pointer;
+    }
+    .cam-btn.active { background: linear-gradient(135deg, #facc15, #f59e0b); color: #0f172a; border-color: #fef08a; }
+    .cam-code { font-size: 8px; opacity: 0.9; font-weight: 900; }
+
+    .event-banner { position: fixed; top: 35%; left: 50%; transform: translate(-50%, -50%) scale(0.65); z-index: 30; pointer-events: none; opacity: 0; transition: all 0.2s ease; padding: 9px 22px; border-radius: 16px; font-size: 26px; font-weight: 900; letter-spacing: 0.08em; text-shadow: 0 4px 16px rgba(0,0,0,0.7); }
     .event-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
     .event-banner.out { background: rgba(220,38,38,0.92); border: 2px solid #fca5a5; }
     .event-banner.six { background: rgba(22,163,74,0.92); border: 2px solid #86efac; }
@@ -121,7 +137,7 @@
 
     .wicket-logo-flash { position: fixed; top: 58%; left: 50%; transform: translate(-50%, -50%) scale(0.8); z-index: 31; pointer-events: none; opacity: 0; display: none; flex-direction: column; align-items: center; gap: 4px; }
     .wicket-logo-flash.show { display: flex; animation: logoBlinkPop 1.6s ease-in-out forwards; }
-    .wicket-logo-flash img { width: 108px; height: 108px; border-radius: 18px; object-fit: cover; border: 2px solid #e879f9; box-shadow: 0 0 26px #d946ef; }
+    .wicket-logo-flash img { width: 102px; height: 102px; border-radius: 18px; object-fit: cover; border: 2px solid #e879f9; box-shadow: 0 0 26px #d946ef; }
     .wicket-logo-tag { font-size: 10px; font-weight: 900; background: rgba(15,23,42,0.88); padding: 2px 9px; border-radius: 999px; color: #f5d0fe; }
     @keyframes logoBlinkPop {
       0% { opacity: 0; transform: translate(-50%, -50%) scale(0.65); }
@@ -130,39 +146,39 @@
       100% { opacity: 0; transform: translate(-50%, -50%) scale(0.85); }
     }
 
-    .replay-badge { display: none; position: fixed; top: 132px; right: 122px; z-index: 16; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 900; background: #dc2626; }
+    .replay-badge { display: none; position: fixed; top: 56px; right: 10px; z-index: 16; padding: 5px 11px; border-radius: 8px; font-size: 10.5px; font-weight: 900; background: #dc2626; border: 1px solid #fca5a5; box-shadow: 0 6px 18px rgba(0,0,0,0.45); }
     .replay-badge.show { display: block; }
     .shot-arrow { position: fixed; left: 50%; top: 52%; transform: translate(-50%, -50%) scale(0.7); z-index: 18; pointer-events: none; opacity: 0; transition: all 0.2s ease; padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 900; background: rgba(2,132,199,0.92); border: 1px solid #7dd3fc; }
     .shot-arrow.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 
-    /* Screenshot-inspired Field Radar */
-    .field-radar-wrap { position: fixed; left: 12px; bottom: 64px; z-index: 13; width: 108px; background: rgba(15,23,42,0.88); border: 2px solid rgba(255,255,255,0.65); border-radius: 50%; padding: 6px; text-align: center; box-shadow: 0 8px 22px rgba(0,0,0,0.45); }
-    .field-radar-title { display: none; }
-    .field-radar { position: relative; width: 92px; height: 92px; margin: 0 auto; border-radius: 50%; background: radial-gradient(circle, #318335 0%, #266e2b 72%, #14532d 100%); border: 2px solid #fff; overflow: hidden; }
-    .radar-ring { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; border: 1px dashed rgba(255,255,255,0.45); pointer-events: none; }
-    .radar-pitch { position: absolute; left: 50%; top: 50%; width: 8px; height: 22px; margin: -11px 0 0 -4px; background: #d9be93; border-radius: 2px; pointer-events: none; }
+    /* Bottom-Left Field Radar (matches screenshot) */
+    .field-radar-wrap { position: fixed; left: 10px; bottom: 58px; z-index: 13; width: 112px; background: rgba(15,23,42,0.72); border: 2px solid rgba(255,255,255,0.75); border-radius: 50%; padding: 5px; text-align: center; box-shadow: 0 8px 22px rgba(0,0,0,0.45); }
+    .field-radar { position: relative; width: 98px; height: 98px; margin: 0 auto; border-radius: 50%; background: radial-gradient(circle, rgba(49,131,53,0.75) 0%, rgba(38,110,43,0.78) 72%, rgba(20,83,45,0.85) 100%); border: 2px solid rgba(255,255,255,0.9); overflow: hidden; }
+    .radar-ring { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; border: 1px dashed rgba(255,255,255,0.55); pointer-events: none; }
+    .radar-pitch { position: absolute; left: 50%; top: 50%; width: 9px; height: 24px; margin: -12px 0 0 -4.5px; background: #d9be93; border-radius: 2px; pointer-events: none; }
     .radar-dot { position: absolute; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: #ef4444; border: 1.2px solid #fff; }
     .radar-ball { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #fde047; }
 
-    /* Screenshot-inspired Right-side PUSH / STROKE / LOFT bar */
-    .style-toggle { position: fixed; right: 12px; bottom: 138px; z-index: 12; display: flex; flex-direction: column; gap: 4px; background: rgba(15,23,42,0.88); padding: 5px; border-radius: 10px; border: 1.5px solid rgba(255,255,255,0.42); }
+    /* Right-side PUSH / STROKE / LOFT + Stance Bar (matches screenshot) */
+    .style-toggle { position: fixed; right: 12px; bottom: 136px; z-index: 12; display: flex; flex-direction: column; gap: 3px; background: rgba(15,23,42,0.82); padding: 5px; border-radius: 8px; border: 1.5px solid rgba(255,255,255,0.55); box-shadow: 0 8px 22px rgba(0,0,0,0.45); }
     .style-toggle.hidden { display: none; }
     .toggle-row { display: flex; gap: 3px; }
-    .style-toggle .pill-btn { border-radius: 6px; padding: 6px 8px; font-size: 9.5px; letter-spacing: 0.04em; }
+    .style-toggle .pill-btn { border-radius: 5px; padding: 6px 9px; font-size: 9.5px; letter-spacing: 0.05em; }
 
-    .pitch-pad { position: fixed; left: 126px; bottom: 64px; width: 122px; z-index: 12; display: none; background: rgba(15,23,42,0.95); border: 2px solid #e879f9; border-radius: 16px; padding: 7px; text-align: center; touch-action: none; }
+    .pitch-pad { position: fixed; left: 130px; bottom: 58px; width: 116px; z-index: 12; display: none; background: rgba(15,23,42,0.94); border: 2px solid #e879f9; border-radius: 16px; padding: 7px; text-align: center; touch-action: none; }
     .pitch-pad.show { display: block; }
     .pitch-pad-title { font-size: 9px; font-weight: 900; color: #f0abfc; margin-bottom: 4px; }
-    .pitch-rect { position: relative; width: 98px; height: 116px; margin: 0 auto; border-radius: 10px; background: linear-gradient(180deg, #9a7b52, #cfb284 50%, #9a7b52); border: 2px solid rgba(255,255,255,0.82); overflow: hidden; }
+    .pitch-rect { position: relative; width: 92px; height: 106px; margin: 0 auto; border-radius: 10px; background: linear-gradient(180deg, #9a7b52, #cfb284 50%, #9a7b52); border: 2px solid rgba(255,255,255,0.82); overflow: hidden; }
     .pitch-line { position: absolute; left: 0; right: 0; height: 1.5px; border-top: 1px dashed rgba(255,255,255,0.85); }
     .pitch-marker { position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: radial-gradient(circle, #fde047 20%, rgba(239,68,68,0.65) 70%, transparent 100%); border: 2px solid #fff; pointer-events: none; }
     .pitch-aim-text { font-size: 9px; color: #fde047; font-weight: 900; margin-top: 4px; }
 
-    .action-btn { position: fixed; right: 16px; bottom: 68px; z-index: 12; width: 64px; height: 64px; border: 2px solid rgba(255,255,255,0.45); border-radius: 50%; font-weight: 900; font-size: 12px; background: radial-gradient(circle at 30% 30%, #22c55e, #15803d); color: #fff; cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }
+    /* Circular PLAY / BOWL Button (matches screenshot) */
+    .action-btn { position: fixed; right: 18px; bottom: 62px; z-index: 12; width: 66px; height: 66px; border: 2.5px solid rgba(250,204,21,0.9); border-radius: 50%; font-weight: 900; font-size: 13px; letter-spacing: 0.06em; background: radial-gradient(circle at 30% 30%, #22c55e, #15803d); color: #fde047; cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,0.55); }
     .action-btn.bowl { background: radial-gradient(circle at 30% 30%, #fde047, #ca8a04); color: #0f172a; }
     .swipe-indicator { position: fixed; z-index: 9; pointer-events: none; display: none; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; border: 3px solid #38bdf8; }
 
-    .ticker { position: fixed; left: 50%; bottom: 56px; transform: translateX(-50%); z-index: 14; padding: 2px 14px; border-radius: 999px; font-size: 10px; font-weight: 900; background: rgba(15,23,42,0.92); border: 1px solid rgba(250,204,21,0.5); color: #fde047; white-space: nowrap; }
+    .ticker { position: fixed; left: 50%; bottom: 52px; transform: translateX(-50%); z-index: 14; padding: 2px 12px; border-radius: 999px 999px 0 0; font-size: 9px; font-weight: 900; background: rgba(15,23,42,0.92); border: 1px solid rgba(250,204,21,0.55); color: #fde047; white-space: nowrap; }
 
     .settings-modal { position: fixed; inset: 0; z-index: 40; display: none; place-items: center; background: rgba(2,6,23,0.82); backdrop-filter: blur(5px); padding: 14px; }
     .settings-modal.show { display: grid; }
@@ -178,7 +194,7 @@
     .audio-dots { display: flex; gap: 5px; align-items: center; }
     .audio-dot { width: 8px; height: 8px; border-radius: 50%; background: #475569; }
     .audio-dot.ready { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
-    .history-box { text-align: left; background: #020617; border: 1px solid rgba(56,189,248,.35); border-radius: 12px; padding: 10px; max-height: 150px; overflow: auto; font-size: 11px; }
+    .history-box { text-align: left; background: #020617; border: 1px solid rgba(56,189,248,.35); border-radius: 12px; padding: 10px; max-height: 165px; overflow: auto; font-size: 11px; }
 
     .overlay-card { position: fixed; inset: 0; z-index: 25; display: none; place-items: center; background: rgba(2,6,23,0.78); backdrop-filter: blur(4px); }
     .overlay-card.show { display: grid; }
@@ -191,35 +207,33 @@
     .card-btn { padding: 10px 14px; border: 0; border-radius: 10px; font-weight: 800; cursor: pointer; background: #facc15; color: #0f172a; margin: 3px; font-size: 12px; }
     .card-btn.alt { background: #38bdf8; color: #06121f; }
 
-    .scoreboard { position: fixed; left: 0; right: 0; bottom: 0; height: 52px; z-index: 15; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; background: linear-gradient(90deg, #0f172a, #1e293b 50%, #0f172a); border-top: 2px solid #facc15; }
+    /* Full-width Broadcast Scoreboard Strip (matches screenshot) */
+    .scoreboard { position: fixed; left: 0; right: 0; bottom: 0; height: 50px; z-index: 15; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; background: linear-gradient(90deg, #0f172a 0%, #facc15 16%, #0f172a 18%, #1e293b 50%, #0f172a 82%, #facc15 84%, #0f172a 100%); border-top: 2px solid #facc15; }
     .sb-team { display: flex; align-items: baseline; gap: 8px; }
     .sb-name { font-weight: 900; color: #facc15; font-size: 12px; }
-    .sb-score { font-size: 20px; font-weight: 900; }
-    .sb-meta { display: flex; gap: 10px; font-size: 10px; color: #cbd5e1; }
-    .sb-balls { display: flex; gap: 4px; }
-    .sb-ball { width: 22px; height: 20px; border-radius: 4px; font-size: 9px; font-weight: 900; display: grid; place-items: center; background: rgba(255,255,255,0.14); }
+    .sb-score { font-size: 19px; font-weight: 900; }
+    .sb-meta { display: flex; gap: 10px; font-size: 9.5px; color: #e2e8f0; }
+    .sb-balls { display: flex; gap: 3px; }
+    .sb-ball { width: 20px; height: 19px; border-radius: 3px; font-size: 8.5px; font-weight: 900; display: grid; place-items: center; background: rgba(255,255,255,0.16); }
     .sb-ball.w { background: #dc2626; }
     .sb-ball.six { background: #16a34a; }
     .sb-ball.four { background: #0284c7; }
     .sb-ball.ex { background: #d97706; }
 
     @media (max-width: 720px) {
-      .tv-hud { top: 6px; gap: 3px; }
-      .tv-strip { padding: 4px 8px; gap: 4px; }
-      .pill-btn { padding: 3px 7px; font-size: 9px; }
-
-      .cam-logo-wrap { left: 8px; top: 118px; }
-      .cam-logo-btn { width: 42px; height: 42px; }
-
-      .field-radar-wrap { left: 8px; bottom: 58px; width: 88px; padding: 4px; }
+      .pill-btn { padding: 3px 7px; font-size: 8.5px; }
+      .timing-wrap { width: 148px; height: 10px; }
+      .cam-logo-wrap { left: 6px; top: 52px; }
+      .cam-logo-btn { width: 36px; height: 36px; border-radius: 10px; }
+      .field-radar-wrap { left: 6px; bottom: 56px; width: 88px; padding: 4px; }
       .field-radar { width: 78px; height: 78px; }
       .radar-ring { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
-
-      .style-toggle { right: 8px; bottom: 124px; }
-      .pitch-pad { left: 102px; bottom: 58px; width: 108px; }
-      .pitch-rect { width: 86px; height: 102px; }
-      .action-btn { right: 12px; bottom: 58px; width: 58px; height: 58px; }
-      .replay-badge { top: 124px; right: 84px; }
+      .style-toggle { right: 8px; bottom: 126px; }
+      .pitch-pad { left: 100px; bottom: 56px; width: 104px; }
+      .pitch-rect { width: 82px; height: 96px; }
+      .action-btn { right: 10px; bottom: 58px; width: 58px; height: 58px; }
+      .replay-badge { top: 52px; right: 6px; }
+      .sb-meta { display: none; }
     }
   </style>
 </head>
@@ -238,7 +252,7 @@
 
     <div id="start-screen" class="start-screen">
       <div class="menu-box">
-        <div class="menu-badge">DREAM-INSPIRED 3D • FLEXMAKERG</div>
+        <div class="menu-badge">BROADCAST 3D • FLEXMAKERG</div>
         <h1 class="menu-title">SBKV CRICKET</h1>
         <p class="menu-sub">টিম, মোড, ওভার, লেভেল ও সময় সিলেক্ট করে <strong>PLAY MATCH</strong> চাপো</p>
         <div class="menu-grid">
@@ -268,35 +282,40 @@
     </div>
 
     <div class="tv-hud">
-      <div class="tv-strip">
-        <button id="home-btn" class="pill-btn solid" type="button">MENU</button>
-        <button id="settings-btn" class="pill-btn" style="background:#0284c7;color:#fff;" type="button">⚙ SETTINGS</button>
-        <button id="power-btn" class="pill-btn" style="background:#9a3412;color:#fff;" type="button">⚡ POWER</button>
-        <div class="pill-group">
-          <button id="mode-bat" class="pill-btn active" type="button">BAT</button>
-          <button id="mode-bowl" class="pill-btn" type="button">BOWL</button>
-          <button id="mode-chase" class="pill-btn" type="button">CHASE</button>
+      <div class="tv-left-stack">
+        <div class="tv-strip">
+          <button id="home-btn" class="pill-btn solid" type="button">MENU</button>
+          <button id="settings-btn" class="pill-btn" style="background:#0284c7;color:#fff;" type="button">⚙</button>
+          <button id="power-btn" class="pill-btn" style="background:#9a3412;color:#fff;" type="button">⚡</button>
+          <div class="pill-group">
+            <button id="mode-bat" class="pill-btn active" type="button">BAT</button>
+            <button id="mode-bowl" class="pill-btn" type="button">BOWL</button>
+            <button id="mode-chase" class="pill-btn" type="button">CHASE</button>
+          </div>
+        </div>
+        <div class="badge-row">
+          <div id="bowl-type-group" class="pill-group" style="display:none;">
+            <button id="bt-fast" class="pill-btn active" type="button">FAST</button>
+            <button id="bt-swing" class="pill-btn" type="button">SWING</button>
+            <button id="bt-spin" class="pill-btn" type="button">SPIN</button>
+          </div>
+          <span id="skill-pill" class="pill-tag skill">★ PERFECT</span>
+          <span id="power-pill" class="pill-tag power">⚡ BOOST</span>
+          <span id="freehit-pill" class="pill-tag freehit">⚡ FREE HIT</span>
+          <span id="milestone-pill" class="pill-tag streak">🔥 STREAK</span>
         </div>
       </div>
-      <div class="badge-row">
-        <div id="bowl-type-group" class="pill-group" style="display:none;">
-          <button id="bt-fast" class="pill-btn active" type="button">FAST</button>
-          <button id="bt-swing" class="pill-btn" type="button">SWING</button>
-          <button id="bt-spin" class="pill-btn" type="button">SPIN</button>
-        </div>
-        <span id="skill-pill" class="pill-tag skill">★ PERFECT</span>
-        <span id="power-pill" class="pill-tag power">⚡ POWER BOOST</span>
-        <span id="freehit-pill" class="pill-tag freehit">⚡ FREE HIT</span>
-        <span id="milestone-pill" class="pill-tag streak">🔥 STREAK</span>
+
+      <div class="tv-right-stack">
+        <div class="timing-wrap"><div id="timing-fill" class="timing-fill"></div><span class="timing-label">IDEAL</span></div>
+        <div id="toast-msg" class="toast-msg">PRESS PLAY TO START</div>
       </div>
-      <div class="timing-wrap"><div id="timing-fill" class="timing-fill"></div><span class="timing-label">IDEAL</span></div>
-      <div id="toast-msg" class="toast-msg">PRESS PLAY TO START</div>
     </div>
 
-    <!-- Camera Logo Button with Settings Inside Popover -->
+    <!-- Corner Camera Logo Point with Camera Settings Inside -->
     <div id="cam-logo-wrap" class="cam-logo-wrap hidden" aria-label="Camera Controls">
       <button id="cam-logo-btn" class="cam-logo-btn" type="button" title="Camera Settings">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M17 10.5V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3.5l5 4v-11l-5 4z"/>
         </svg>
         <span id="cam-active-label">BACK</span>
@@ -314,10 +333,9 @@
       </div>
     </div>
 
-    <div id="replay-badge" class="replay-badge">SLOW-MO REPLAY</div>
+    <div id="replay-badge" class="replay-badge">STUMP-CAM REPLAY</div>
 
     <div class="field-radar-wrap">
-      <div id="radar-label" class="field-radar-title">FIELD: POWERPLAY</div>
       <div id="field-radar" class="field-radar">
         <div class="radar-ring"></div>
         <div class="radar-pitch"></div>
@@ -332,9 +350,9 @@
         <button id="shot-loft" class="pill-btn" type="button" title="Upper Loft Shot">LOFT</button>
       </div>
       <div class="toggle-row">
-        <button id="stance-off" class="pill-btn" type="button">OFF</button>
+        <button id="stance-off" class="pill-btn" type="button">◀ OFF</button>
         <button id="stance-mid" class="pill-btn active" type="button">MID</button>
-        <button id="stance-leg" class="pill-btn" type="button">LEG</button>
+        <button id="stance-leg" class="pill-btn" type="button">LEG ▶</button>
       </div>
     </div>
 
@@ -371,7 +389,14 @@
         <div class="settings-audio-row">
           <button id="mute-btn" class="pill-btn solid" type="button">SFX: ON</button>
           <div class="vol-wrap"><span>VOL</span><input id="vol-slider" type="range" min="0" max="1" step="0.05" value="0.9" /></div>
-          <div id="audio-dots" class="audio-dots"><span class="audio-dot" data-k="batHit"></span><span class="audio-dot" data-k="boundary"></span><span class="audio-dot" data-k="wicket"></span><span class="audio-dot" data-k="bowl"></span><span class="audio-dot" data-k="crowd"></span></div>
+          <div id="audio-dots" class="audio-dots">
+            <span class="audio-dot" data-k="batHit" title="Bat Hit"></span>
+            <span class="audio-dot" data-k="boundary" title="Boundary"></span>
+            <span class="audio-dot" data-k="wicket" title="Wicket"></span>
+            <span class="audio-dot" data-k="bowled" title="Stump Rattle / Bowled"></span>
+            <span class="audio-dot" data-k="bowl" title="Bowl"></span>
+            <span class="audio-dot" data-k="crowd" title="Crowd"></span>
+          </div>
           <button id="test-sfx-btn" class="pill-btn" style="background:#7e22ce;color:#fff;" type="button">🔊 TEST</button>
           <button id="reload-audio-btn" class="pill-btn" style="background:#0f766e;color:#fff;" type="button">↻ RELOAD</button>
         </div>
@@ -435,15 +460,27 @@
       batHit: "./assets/audio/bat-hit.mp3",
       boundary: "./assets/audio/boundary.mp3",
       wicket: "./assets/audio/wicket.mp3",
+      bowled: "./assets/audio/stump-rattle.mp3",
       bowl: "./assets/audio/bowl.mp3",
       crowd: "./assets/audio/crowd.mp3"
     };
 
     let audioEngine = null, muted = false, replayToken = 0, replayIntervalId = null;
-    function syncAudioDots() { document.querySelectorAll("#audio-dots .audio-dot").forEach(d => d.classList.toggle("ready", !!(audioEngine && audioEngine.ready[d.dataset.k]))); }
+    function syncAudioDots() {
+      document.querySelectorAll("#audio-dots .audio-dot").forEach(d => {
+        const k = d.dataset.k;
+        const ok = k === "bowled"
+          ? Boolean(audioEngine && (audioEngine.ready.bowled || audioEngine.ready.wicket || audioEngine.ensureCtx()))
+          : Boolean(audioEngine && audioEngine.ready[k]);
+        d.classList.toggle("ready", ok);
+      });
+    }
     function renderAudioFileChecker() {
       const el = document.getElementById("audio-check-list"); if (!el) return;
-      el.innerHTML = Object.entries(CUSTOM_AUDIO_PATHS).map(([k, p]) => { const ok = !!(audioEngine && audioEngine.ready[k]); return `<div>${ok ? "✅" : "⚠️"} <code>${p}</code> — <strong style="color:${ok ? "#4ade80" : "#fbbf24"};">${ok ? "LOADED" : "FALLBACK"}</strong></div>`; }).join("");
+      el.innerHTML = Object.entries(CUSTOM_AUDIO_PATHS).map(([k, p]) => {
+        const ok = !!(audioEngine && audioEngine.ready[k]);
+        return `<div>${ok ? "✅" : "⚠️"} <code>${p}</code> — <strong style="color:${ok ? "#4ade80" : "#fbbf24"};">${ok ? "LOADED" : "FALLBACK"}</strong></div>`;
+      }).join("");
     }
 
     class WebAudioEngine {
@@ -452,13 +489,34 @@
       async loadAll(paths) {
         for (const [k, u] of Object.entries(paths)) {
           this.ready[k] = false;
-          try { const r = await fetch(u, { cache: "no-store" }); if (!r.ok) continue; const arr = await r.arrayBuffer(); const ctx = this.ensureCtx(); if (ctx && ctx.decodeAudioData) { this.buffers[k] = await ctx.decodeAudioData(arr.slice(0)); this.ready[k] = true; syncAudioDots(); } } catch (_) { this.ready[k] = false; }
+          try { const r = await fetch(u, { cache: "no-store" }); if (!r.ok) continue; const arr = await r.arrayBuffer(); const ctx = this.ensureCtx(); if (ctx && ctx.decodeAudioData) { this.buffers[k] = await ctx.decodeAudioData(arr.slice(0)); this.ready[k] = true; } } catch (_) { this.ready[k] = false; }
         }
+        syncAudioDots();
         renderAudioFileChecker();
       }
       playBuffer(k, vol = 1, forReplay = false) {
         if (this.muted) return false; const ctx = this.ensureCtx(), buf = this.buffers[k]; if (!ctx || !buf) return false;
         try { const src = ctx.createBufferSource(); src.buffer = buf; const gain = ctx.createGain(); gain.gain.value = Math.max(0, Math.min(1, vol * this.volume)); src.connect(gain); gain.connect(ctx.destination); src.start(0); if (forReplay) this.activeReplayNodes.push({ node: src, gain }); return true; } catch (_) { return false; }
+      }
+      playStumpRattle(vol = 0.95, forReplay = false) {
+        if (this.muted) return false;
+        if (this.playBuffer("bowled", vol, forReplay)) return true;
+        const ctx = this.ensureCtx(); if (!ctx) return false;
+        try {
+          const now = ctx.currentTime, v = this.volume * vol;
+          [0, 0.055, 0.115].forEach((offset, i) => {
+            const osc = ctx.createOscillator(), gain = ctx.createGain();
+            osc.type = i === 0 ? "triangle" : "square";
+            osc.frequency.setValueAtTime(520 - i * 95, now + offset);
+            osc.frequency.exponentialRampToValueAtTime(140, now + offset + 0.06);
+            gain.gain.setValueAtTime(0.24 * v, now + offset);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.08);
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(now + offset); osc.stop(now + offset + 0.09);
+            if (forReplay) this.activeReplayNodes.push({ node: osc, gain });
+          });
+          return true;
+        } catch (_) { return false; }
       }
       stopReplayAudio() { this.activeReplayNodes.forEach(({ node, gain }) => { try { gain.gain.value = 0; node.stop(0); node.disconnect(); } catch (_) {} }); this.activeReplayNodes = []; }
     }
@@ -470,6 +528,7 @@
         const osc = ctx.createOscillator(), gain = ctx.createGain(); osc.connect(gain); gain.connect(ctx.destination);
         if (type === "hit") { osc.type = "triangle"; osc.frequency.setValueAtTime(260, now); osc.frequency.exponentialRampToValueAtTime(80, now + 0.08); gain.gain.setValueAtTime(0.28 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12); osc.start(now); osc.stop(now + 0.13); }
         else if (type === "six") { osc.type = "sine"; osc.frequency.setValueAtTime(420, now); osc.frequency.exponentialRampToValueAtTime(920, now + 0.4); gain.gain.setValueAtTime(0.22 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 1.8); osc.start(now); osc.stop(now + 1.9); if (forReplay) audioEngine.activeReplayNodes.push({ node: osc, gain }); }
+        else if (type === "rattle") { audioEngine.playStumpRattle(0.9, forReplay); osc.stop(now); return; }
         else if (type === "wicket") { osc.type = "sawtooth"; osc.frequency.setValueAtTime(210, now); osc.frequency.exponentialRampToValueAtTime(48, now + 0.28); gain.gain.setValueAtTime(0.32 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34); osc.start(now); osc.stop(now + 0.36); }
         else if (type === "extra") { osc.type = "square"; osc.frequency.setValueAtTime(540, now); osc.frequency.setValueAtTime(720, now + 0.08); gain.gain.setValueAtTime(0.12 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22); osc.start(now); osc.stop(now + 0.24); }
         else { osc.frequency.setValueAtTime(310, now); gain.gain.setValueAtTime(0.07 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12); osc.start(now); osc.stop(now + 0.14); }
@@ -478,7 +537,8 @@
     function playSfx(type, forReplay = false) {
       if (muted || !audioEngine) return; let played = false;
       if (type === "six") { const b = audioEngine.playBuffer("boundary", 1, forReplay), c = audioEngine.playBuffer("crowd", 0.85, forReplay); played = !!(b || c); }
-      else if (type === "wicket") { const w = audioEngine.playBuffer("wicket", 1, forReplay), c = audioEngine.playBuffer("crowd", 0.65, forReplay); played = !!(w || c); }
+      else if (type === "rattle") { played = audioEngine.playStumpRattle(0.95, forReplay); }
+      else if (type === "wicket") { const r = audioEngine.playStumpRattle(0.95, forReplay), w = audioEngine.playBuffer("wicket", 1, forReplay), c = audioEngine.playBuffer("crowd", 0.65, forReplay); played = !!(r || w || c); }
       else if (type === "hit") played = audioEngine.playBuffer("batHit", 0.95, false);
       else if (type === "bowl") played = audioEngine.playBuffer("bowl", 0.75, false);
       if (!played) playFallbackTone(type, forReplay);
@@ -537,8 +597,9 @@
       });
     }
 
-    camLogoBtn.onclick = e => { e.stopPropagation(); camPopover.classList.toggle("open"); };
-    document.getElementById("cam-close-pop").onclick = e => { e.stopPropagation(); camPopover.classList.remove("open"); };
+    camLogoBtn.addEventListener("pointerdown", e => { e.stopPropagation(); });
+    camLogoBtn.addEventListener("click", e => { e.stopPropagation(); camPopover.classList.toggle("open"); });
+    document.getElementById("cam-close-pop").addEventListener("click", e => { e.stopPropagation(); camPopover.classList.remove("open"); });
     document.addEventListener("click", e => { if (!camLogoWrap.contains(e.target)) camPopover.classList.remove("open"); });
 
     function applyWeather(w) {
@@ -562,7 +623,7 @@
     }
 
     document.querySelectorAll("#cam-popover .cam-btn").forEach(btn => {
-      btn.onclick = () => setCameraAngle(btn.dataset.cam, true);
+      btn.addEventListener("click", e => { e.stopPropagation(); setCameraAngle(btn.dataset.cam, true); });
     });
     document.getElementById("cam-select").onchange = e => setCameraAngle(e.target.value, true);
 
@@ -594,7 +655,7 @@
     batterStumpGroup.position.set(0, 0, 9.2); scene.add(batterStumpGroup);
 
     function resetStumps() { stumpWobbleTime = 0; stumpWobbleAmp = 0; batterStumpGroup.rotation.set(0, 0, 0); batterStumpPieces.forEach(p => { p.position.copy(p.userData.homePos); p.rotation.set(0, 0, p.userData.isBail ? Math.PI / 2 : 0); p.userData.vel.set(0, 0, 0); p.userData.rotVel.set(0, 0, 0); p.userData.flying = false; }); }
-    function wobbleStumps(amp = 0.26) { stumpWobbleTime = 0.95; stumpWobbleAmp = amp; triggerLedFlash(0xfacc15); }
+    function wobbleStumps(amp = 0.26) { stumpWobbleTime = 0.95; stumpWobbleAmp = amp; triggerLedFlash(0xfacc15); playSfx("rattle", false); }
     function shatterStumps(dirZ = 1) { batterStumpPieces.forEach((p, idx) => { p.userData.flying = true; const sp = (idx - 2) * 1.5; p.userData.vel.set(sp + (Math.random() - 0.5) * 1.8, 4.6 + Math.random() * 2.8, (6 + Math.random() * 3.8) * dirZ); p.userData.rotVel.set((Math.random() - 0.5) * 15, (Math.random() - 0.5) * 11, (Math.random() - 0.5) * 15); }); triggerLedFlash(0xff1744); }
 
     let crowdCheerTimer = 0;
@@ -676,7 +737,7 @@
     }
     function applyFieldSet(name) {
       currentFieldSet = name; fielderCoords = (FIELD_SETS[name] || FIELD_SETS.POWERPLAY).map(c => [...c]);
-      document.getElementById("radar-label").textContent = `FIELD: ${name}`; document.getElementById("field-set-select").value = name;
+      document.getElementById("field-set-select").value = name;
       fielders.forEach((f, i) => { const c = fielderCoords[i] || [0, 20]; f.position.set(c[0], 0, c[1]); f.rotation.z = 0; f.userData.diveTimer = 0; });
       updateRadar();
     }
@@ -737,12 +798,12 @@
       let list = []; try { list = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); } catch (_) {}
       el.innerHTML = list.length ? list.map(m => `<div>• <strong>${m.team}</strong> (${m.mode}) — <strong>${m.score}</strong> [${m.overs} ov, ${m.maxKph} KPH] <span style="color:#fde047;">${m.result}</span></div>`).join("") : "No matches saved yet.";
     }
-    document.getElementById("settings-btn").onclick = () => { renderMatchHistory(); renderAudioFileChecker(); settingsModal.classList.add("show"); };
+    document.getElementById("settings-btn").onclick = () => { renderMatchHistory(); renderAudioFileChecker(); syncAudioDots(); settingsModal.classList.add("show"); };
     document.getElementById("close-settings-btn").onclick = () => settingsModal.classList.remove("show");
     document.getElementById("reload-audio-btn").onclick = () => { if (audioEngine) audioEngine.loadAll(CUSTOM_AUDIO_PATHS); toastEl.textContent = "RELOADING AUDIO..."; };
     document.getElementById("clear-history-btn").onclick = () => { try { localStorage.removeItem(HISTORY_KEY); } catch (_) {} renderMatchHistory(); };
 
-    function clearReplayState() { replayToken++; clearInterval(replayIntervalId); replayIntervalId = null; if (audioEngine) audioEngine.stopReplayAudio(); inReplay = false; replayBadge.classList.remove("show"); }
+    function clearReplayState() { replayToken++; clearInterval(replayIntervalId); replayIntervalId = null; if (audioEngine) audioEngine.stopReplayAudio(); inReplay = false; replayBadge.classList.remove("show"); replayBadge.textContent = "STUMP-CAM REPLAY"; }
     function syncBadges() { freeHitPill.classList.toggle("show", freeHit); powerPill.classList.toggle("show", powerBoost); }
 
     document.getElementById("vol-slider").oninput = e => { if (audioEngine) audioEngine.volume = Number(e.target.value); };
@@ -750,6 +811,7 @@
 
     document.getElementById("start-play-btn").onclick = () => {
       if (audioEngine) audioEngine.ensureCtx();
+      syncAudioDots();
       selectedTeam = document.getElementById("menu-team").value; document.getElementById("team-select").value = selectedTeam;
       maxOvers = Number(document.getElementById("menu-overs").value); document.getElementById("overs-select").value = String(maxOvers);
       stats.CHASE.maxBalls = maxOvers * 6; stats.CHASE.target = 10 + maxOvers * 8;
@@ -763,7 +825,7 @@
     };
 
     document.getElementById("home-btn").onclick = () => { clearTimeout(autoBowlTimer); clearReplayState(); autoPlayActive = false; gameStarted = false; settingsModal.classList.remove("show"); camPopover.classList.remove("open"); camLogoWrap.classList.add("hidden"); startScreen.classList.remove("hidden"); };
-    document.getElementById("test-sfx-btn").onclick = () => { playSfx("wicket", false); wobbleStumps(0.2); triggerWicketLogoBlink(); triggerUmpireSignal("OUT"); toastEl.textContent = "SFX + LOGO TESTED!"; };
+    document.getElementById("test-sfx-btn").onclick = () => { playSfx("wicket", false); wobbleStumps(0.2); triggerWicketLogoBlink(); triggerUmpireSignal("OUT"); toastEl.textContent = "SFX + RATTLE TESTED!"; };
 
     function paintPlayerKit(p, teamObj) {
       const hex = "#" + teamObj.color.toString(16).padStart(6, "0");
@@ -872,7 +934,7 @@
     function releaseBallNow() {
       runAiCaptainFielding();
       const cfg = LEVELS[level], pm = PITCH_MODES[pitchType], cap = BOWLER_CAPABILITY[level] || BOWLER_CAPABILITY.NORMAL, prof = AI_TRAP_PROFILES[level] || AI_TRAP_PROFILES.NORMAL;
-      state = "BOWLING"; replayFrames = [];
+      state = "BOWLING"; replayFrames = []; closeWobbleDone = false;
       const roll = Math.random(), isWide = mode !== "BOWL" && roll < 0.05, isNoBall = mode !== "BOWL" && !isWide && roll < 0.09, bowlWide = mode === "BOWL" && Math.abs(pitchTarget.x) > 1.08;
       const speedMult = (bowlerType === "SPIN" ? 0.74 : bowlerType === "SWING" ? 0.96 : 1.16) * (powerBoost && mode === "BOWL" ? 1.14 : 1);
       const speed = (cfg.speedBase + Math.random() * cfg.speedVar) * pm.speedMult * (mode === "BOWL" ? speedMult : 1);
@@ -896,37 +958,37 @@
 
     let swipeStart = null; const indicator = document.getElementById("swipe-indicator");
     canvas.addEventListener("pointerdown", e => { if (!gameStarted || paused || mode === "BOWL" || inReplay || e.target.closest(".tv-hud, .action-btn, .scoreboard, .pitch-pad, .style-toggle, .field-radar-wrap, .cam-logo-wrap")) return; swipeStart = { x: e.clientX, y: e.clientY, t: performance.now() }; indicator.style.display = "block"; indicator.style.left = `${e.clientX}px`; indicator.style.top = `${e.clientY}px`; });
-    canvas.addEventListener("pointerup", e => {
+    window.addEventListener("pointerup", e => {
       if (!swipeStart) return; indicator.style.display = "none"; const dx = e.clientX - swipeStart.x, dy = e.clientY - swipeStart.y, dt = Math.max(60, performance.now() - swipeStart.t); swipeStart = null; batSwingTimer = 0.32; batShotType = dx > 28 ? "COVER" : dx < -28 ? "PULL" : "STRAIGHT";
       swingArcTimer = 0.25; swingArc.position.set(batter.position.x, 1.25, 8.2);
-      if (state !== "BOWLING" || Math.hypot(dx, dy) < 20) return;
-      if (ball.position.z > 4.0 && ball.position.z < 10.8) {
+      if (state !== "BOWLING" || Math.hypot(dx, dy) < 18) return;
+      if (ball.position.z > 3.6 && ball.position.z < 11.2) {
         const prof = AI_TRAP_PROFILES[level] || AI_TRAP_PROFILES.NORMAL, timingPct = Math.max(15, Math.min(100, 100 - Math.abs(ball.position.z - 8.4) * 28)); timingEl.style.width = `${timingPct}%`;
         const tag = ball.position.z < 7.6 ? "EARLY" : ball.position.z > 9.1 ? "LATE" : timingPct >= 82 ? "★ PERFECT" : "GREAT"; showSkillBadge(tag);
-        if (shotStyle !== "DEFENCE" && (ball.userData.aiPlan === "YORKER_TRAP" || ball.userData.aiPlan === "SHORT_TRAP") && timingPct < 34 * prof.hitWindow && Math.random() < 0.55) { ballVel.set((Math.random() - 0.5) * 1.2, -2.5, 16); state = "BOWLING"; toastEl.textContent = "INSIDE EDGE!"; playSfx("hit", false); return; }
+        if (shotStyle !== "DEFENCE" && (ball.userData.aiPlan === "YORKER_TRAP" || ball.userData.aiPlan === "SHORT_TRAP") && timingPct < 34 * prof.hitWindow && Math.random() < 0.45) { ballVel.set((Math.random() - 0.5) * 1.2, -2.5, 16); state = "BOWLING"; toastEl.textContent = "INSIDE EDGE!"; playSfx("hit", false); return; }
 
         const pBoost = powerBoost ? 1.16 : 1.0;
         const tBoost = timingPct >= 82 ? 1.1 : 1.0;
-        const dirSign = dx > 24 ? 1 : dx < -24 ? -1 : (Math.random() > 0.5 ? 1 : -1);
+        const dirSign = dx > 20 ? 1 : dx < -20 ? -1 : (Math.random() > 0.5 ? 1 : -1);
 
         if (shotStyle === "DEFENCE") {
           shotLofted = false;
-          ballVel.set(dirSign * (2.2 + Math.random() * 2.5), 1.8, -(6.5 + Math.random() * 3.5));
+          ballVel.set(dirSign * (2.2 + Math.random() * 2.2), 1.6, -(5.5 + Math.random() * 2.8));
           showShotArrow("🛡 PUSH BLOCK");
           toastEl.textContent = `PUSH BLOCK • ${tag}!`;
         } else if (shotStyle === "GROUND") {
           shotLofted = false;
           const speedZ = -(25 + Math.min(14, (Math.hypot(dx, dy) / dt) * 12)) * pBoost * tBoost;
-          const speedX = (Math.abs(dx) > 24 ? (dx / 110) * 20 : dirSign * 12) * pBoost;
-          ballVel.set(speedX, 2.4, speedZ);
-          showShotArrow(dx > 24 ? "→ STROKE COVER" : dx < -24 ? "← STROKE LEG" : "⬆ STROKE DRIVE");
+          const speedX = (Math.abs(dx) > 20 ? (dx / 105) * 21 : dirSign * 13) * pBoost;
+          ballVel.set(speedX, 2.0, speedZ);
+          showShotArrow(dx > 20 ? "→ STROKE COVER" : dx < -20 ? "← STROKE LEG" : "⬆ STROKE DRIVE");
           toastEl.textContent = `STROKE SHOT • ${tag}!`;
         } else {
           shotLofted = true;
-          const speedZ = -(27 + Math.min(16, (Math.hypot(dx, dy) / dt) * 14)) * pBoost * tBoost;
-          const speedX = (Math.abs(dx) > 24 ? (dx / 110) * 21 : dirSign * 11) * pBoost;
-          ballVel.set(speedX, 15.2 * pBoost * tBoost, speedZ);
-          showShotArrow(dx > 24 ? "↗ LOFT COVER" : dx < -24 ? "↖ LOFT PULL" : "⬆ LOFT SIX");
+          const speedZ = -(28 + Math.min(16, (Math.hypot(dx, dy) / dt) * 14)) * pBoost * tBoost;
+          const speedX = (Math.abs(dx) > 20 ? (dx / 105) * 22 : dirSign * 12) * pBoost;
+          ballVel.set(speedX, 15.8 * pBoost * tBoost, speedZ);
+          showShotArrow(dx > 20 ? "↗ LOFT COVER" : dx < -20 ? "↖ LOFT PULL" : "⬆ LOFT SIX");
           toastEl.textContent = `LOFT SHOT • ${tag}!`;
         }
 
@@ -959,14 +1021,39 @@
     }
     document.getElementById("card-share").onclick = async () => { const s = stats[mode], text = `SBKV CRICKET — ${TEAMS[selectedTeam].name}: ${s.runs}/${s.wkts} Max ${maxSpeedKph} KPH`; if (navigator.share) await navigator.share({ title: "SBKV CRICKET", text }); else if (navigator.clipboard) { await navigator.clipboard.writeText(text); toastEl.textContent = "SCORE COPIED!"; } };
 
-    function startReplayThenFinish(label, runsAdd, wktAdd, msg, kind = "", isBoundaryReplay = false) {
+    function startReplayThenFinish(label, runsAdd, wktAdd, msg, kind = "", opts = {}) {
+      const { isBoundaryReplay = false, isBowledReplay = false } = opts;
       clearInterval(replayIntervalId); replayIntervalId = null; if (audioEngine) audioEngine.stopReplayAudio();
       const token = ++replayToken, pending = { label, runsAdd, wktAdd, msg, kind };
-      if (replayFrames.length > 8) {
-        inReplay = true; replayIdx = 0; replayBadge.classList.add("show"); if (isBoundaryReplay) playSfx("six", true);
-        const done = () => { if (token !== replayToken) return; clearInterval(replayIntervalId); replayIntervalId = null; if (audioEngine) audioEngine.stopReplayAudio(); inReplay = false; replayBadge.classList.remove("show"); finishBall(pending.label, pending.runsAdd, pending.wktAdd, pending.msg, pending.kind); };
-        replayIntervalId = setInterval(() => { if (token !== replayToken || paused) return; const fr = replayFrames[replayIdx++]; if (!fr) { done(); return; } ball.position.set(fr.x, fr.y, fr.z); camera.position.set(fr.x * 0.4 + 6, 7.6, fr.z + 11); camera.lookAt(fr.x, fr.y, fr.z); }, 40);
-      } else finishBall(pending.label, pending.runsAdd, pending.wktAdd, pending.msg, pending.kind);
+      const frames = replayFrames.length > 4 ? replayFrames : [{ x: ball.position.x, y: ball.position.y, z: ball.position.z }];
+      inReplay = true;
+      replayIdx = Math.max(0, frames.length - 26);
+      replayBadge.textContent = isBowledReplay ? "LOW STUMP-CAM REPLAY" : "SLOW-MO REPLAY";
+      replayBadge.classList.add("show");
+      if (isBoundaryReplay) playSfx("six", true);
+      else if (isBowledReplay) playSfx("wicket", true);
+
+      const done = () => {
+        if (token !== replayToken) return;
+        clearInterval(replayIntervalId); replayIntervalId = null;
+        if (audioEngine) audioEngine.stopReplayAudio();
+        inReplay = false; replayBadge.classList.remove("show"); replayBadge.textContent = "STUMP-CAM REPLAY";
+        finishBall(pending.label, pending.runsAdd, pending.wktAdd, pending.msg, pending.kind);
+      };
+
+      replayIntervalId = setInterval(() => {
+        if (token !== replayToken || paused) return;
+        const fr = frames[replayIdx++];
+        if (!fr) { done(); return; }
+        ball.position.set(fr.x, fr.y, fr.z);
+        if (isBowledReplay) {
+          camera.position.set(fr.x > 0 ? 1.55 : -1.55, 1.05, 11.4);
+          camera.lookAt(0, 0.85, 9.2);
+        } else {
+          camera.position.set(fr.x * 0.4 + 6, 7.6, fr.z + 11);
+          camera.lookAt(fr.x, fr.y, fr.z);
+        }
+      }, 65);
     }
 
     function finishBall(label, runsAdd, wktAdd, msg, kind = "") {
@@ -1015,12 +1102,12 @@
           if (state === "BOWLING" && mode === "BOWL" && aiWillHit && ball.position.z > 7.4 && ball.position.z < 9.2) { aiWillHit = false; shotLofted = Math.random() > 0.55; batSwingTimer = 0.32; batShotType = Math.random() > 0.5 ? "COVER" : "PULL"; ballVel.set((Math.random() - 0.5) * 24, shotLofted ? 12.5 : 4.2, -20 - Math.random() * 9); state = "HIT"; toastEl.textContent = "AI BATSMAN HIT!"; playSfx("hit", false); }
           if (state === "BOWLING" || state === "HIT") {
             prevBallZ = ball.position.z; ballVel.y -= 9.81 * dt; ball.position.addScaledVector(ballVel, dt);
-            if (state === "HIT" && shotStyle === "DEFENCE") { ballVel.x *= 0.94; ballVel.z *= 0.94; }
+            if (state === "HIT" && shotStyle === "DEFENCE") { ballVel.x *= 0.93; ballVel.z *= 0.93; }
             if (ball.position.y <= 0.2) {
               ball.position.y = 0.2;
-              const bounceFactor = (state === "HIT" && shotStyle === "GROUND") ? 0.25 : 0.48;
+              const bounceFactor = (state === "HIT" && shotStyle === "GROUND") ? 0.22 : 0.48;
               ballVel.y = Math.abs(ballVel.y) * bounceFactor;
-              if (state === "HIT" && shotStyle === "DEFENCE") ballVel.z *= 0.55;
+              if (state === "HIT" && shotStyle === "DEFENCE") ballVel.z *= 0.52;
               if (!ball.userData.bounced && state === "BOWLING") { ball.userData.bounced = true; ballVel.x += (ball.userData.spinTurn || 0) * 0.65; }
             }
             replayFrames.push({ x: ball.position.x, y: ball.position.y, z: ball.position.z });
@@ -1028,16 +1115,16 @@
             for (let i = 0; i < TRAIL_MAX; i++) { const p = trailPoints[i] || ball.position; trailPositions[i * 3] = p.x; trailPositions[i * 3 + 1] = p.y; trailPositions[i * 3 + 2] = p.z; }
             trailGeo.attributes.position.needsUpdate = true;
             if (state === "BOWLING" && ball.position.z > 9.9 && keeperDiveTimer <= 0) { keeperDiveTimer = 0.5; keeperDiveDir = ball.position.x >= 0 ? 1 : -1; }
-            if (state === "HIT") { let caught = false, runOut = false; fielders.forEach(f => { const dx = ball.position.x - f.position.x, dz = ball.position.z - f.position.z, dist = Math.hypot(dx, dz); if (dist > 0.5) { f.position.x += (dx / dist) * cfg.fielderSpeed * dt; f.position.z += (dz / dist) * cfg.fielderSpeed * dt; } if (dist < 2.8 && f.userData.diveTimer <= 0) f.userData.diveTimer = 0.45; if (shotLofted && dist < 1.45 && ball.position.y < 2.7) caught = true; if (!shotLofted && shotStyle !== "DEFENCE" && dist < 1.15 && Math.random() < 0.012) runOut = true; }); if (caught) { if (!freeHit) { playSfx("wicket", false); triggerHaptic("wicket"); showEventBanner("CAUGHT OUT!", "out"); triggerWicketLogoBlink(); triggerUmpireSignal("OUT"); } startReplayThenFinish("C", 0, 1, "CAUGHT OUT!", "w", false); } else if (runOut) { if (!freeHit) { playSfx("wicket", false); triggerHaptic("wicket"); showEventBanner("RUN OUT!", "out"); triggerWicketLogoBlink(); triggerUmpireSignal("OUT"); } startReplayThenFinish("RO", 0, 1, "RUN OUT! DIRECT THROW", "w", false); } }
+            if (state === "HIT") { let caught = false, runOut = false; fielders.forEach(f => { const dx = ball.position.x - f.position.x, dz = ball.position.z - f.position.z, dist = Math.hypot(dx, dz); if (dist > 0.5) { f.position.x += (dx / dist) * cfg.fielderSpeed * dt; f.position.z += (dz / dist) * cfg.fielderSpeed * dt; } if (dist < 2.8 && f.userData.diveTimer <= 0) f.userData.diveTimer = 0.45; if (shotLofted && dist < 1.45 && ball.position.y < 2.7) caught = true; if (!shotLofted && shotStyle !== "DEFENCE" && dist < 1.15 && Math.random() < 0.012) runOut = true; }); if (caught) { if (!freeHit) { playSfx("wicket", false); triggerHaptic("wicket"); showEventBanner("CAUGHT OUT!", "out"); triggerWicketLogoBlink(); triggerUmpireSignal("OUT"); } startReplayThenFinish("C", 0, 1, "CAUGHT OUT!", "w", { isBowledReplay: false }); } else if (runOut) { if (!freeHit) { playSfx("wicket", false); triggerHaptic("wicket"); showEventBanner("RUN OUT!", "out"); triggerWicketLogoBlink(); triggerUmpireSignal("OUT"); } startReplayThenFinish("RO", 0, 1, "RUN OUT! DIRECT THROW", "w", { isBowledReplay: false }); } }
             const crossedStumps = (prevBallZ <= 9.2 && ball.position.z >= 9.2) || Math.abs(ball.position.z - 9.2) < 0.35;
-            if (state === "BOWLING" && !inReplay && !closeWobbleDone && Math.abs(ball.position.z - 9.2) < 0.85 && Math.abs(ball.position.x) >= 0.46 && Math.abs(ball.position.x) < 0.74 && ball.position.y < 1.56) { closeWobbleDone = true; wobbleStumps(0.26); toastEl.textContent = "CLOSE! STUMPS WOBBLED!"; }
-            if (state === "BOWLING" && !inReplay && crossedStumps && Math.abs(ball.position.x) < 0.46 && ball.position.y < 1.56) { shatterStumps(1); if (!freeHit) { playSfx("wicket", false); triggerHaptic("wicket"); showEventBanner("OUT! BOWLED", "out"); triggerWicketLogoBlink(); triggerUmpireSignal("OUT"); } startReplayThenFinish("W", 0, 1, "CLEAN BOWLED! STUMPS SHATTERED", "w", false); }
+            if (state === "BOWLING" && !inReplay && !closeWobbleDone && Math.abs(ball.position.z - 9.2) < 0.9 && Math.abs(ball.position.x) >= 0.44 && Math.abs(ball.position.x) < 0.78 && ball.position.y < 1.6) { closeWobbleDone = true; wobbleStumps(0.28); toastEl.textContent = "CLOSE! STUMP RATTLE!"; }
+            if (state === "BOWLING" && !inReplay && crossedStumps && Math.abs(ball.position.x) < 0.46 && ball.position.y < 1.56) { shatterStumps(1); if (!freeHit) { playSfx("wicket", false); triggerHaptic("wicket"); showEventBanner("OUT! BOWLED", "out"); triggerWicketLogoBlink(); triggerUmpireSignal("OUT"); } startReplayThenFinish("W", 0, 1, "CLEAN BOWLED! STUMPS SHATTERED", "w", { isBowledReplay: true }); }
             else if (state === "HIT" && shotStyle === "DEFENCE" && (Math.abs(ballVel.z) < 1.8 || ball.position.z < -4)) finishBall(".", 0, 0, "SOLID DEFENCE!");
             else if (state === "BOWLING" && !inReplay && ball.position.z > 13.5) finishBall(".", 0, 0, ball.userData.wide ? "WIDE BALL (+1)" : ball.userData.noBall ? "NO BALL (+1)" : "DOT BALL");
             else if (state !== "IDLE" && !inReplay && ball.position.length() > 44) {
               const isSix = shotLofted && ball.position.y > 2.2;
               const r = state === "HIT" ? (shotStyle === "DEFENCE" ? 0 : isSix ? 6 : 4) : 0;
-              if (r === 6) { triggerLedFlash(0x00ff88); triggerBoundaryWave(0x22c55e); triggerHaptic("six"); showEventBanner("MASSIVE SIX!", "six"); triggerUmpireSignal("SIX"); startReplayThenFinish("6", 6, 0, "MASSIVE SIX!", "six", true); }
+              if (r === 6) { triggerLedFlash(0x00ff88); triggerBoundaryWave(0x22c55e); triggerHaptic("six"); showEventBanner("MASSIVE SIX!", "six"); triggerUmpireSignal("SIX"); startReplayThenFinish("6", 6, 0, "MASSIVE SIX!", "six", { isBoundaryReplay: true }); }
               else if (r === 4) { triggerBoundaryWave(0x38bdf8); showEventBanner("FOUR!", "four"); finishBall("4", 4, 0, "CRISP FOUR!", "four"); }
               else finishBall(".", 0, 0, "DOT BALL");
             }
@@ -1051,7 +1138,7 @@
         renderer.render(scene, camera);
       } catch (err) { bootErrEl.textContent = "Frame Guard: " + err.message; bootErrEl.classList.add("show"); }
     }
-    applyWeather("DAY"); applyTeamColors(); applyFieldSet(currentFieldSet); renderAudioFileChecker(); syncCameraUi(); updateCamera(true); updateHud(); resetBall(); animate();
+    applyWeather("DAY"); applyTeamColors(); applyFieldSet(currentFieldSet); renderAudioFileChecker(); syncAudioDots(); syncCameraUi(); updateCamera(true); updateHud(); resetBall(); animate();
     addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
   </script>
 </body>
