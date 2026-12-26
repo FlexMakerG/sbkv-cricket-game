@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>SBKV CRICKET 3D — Pro Scale Edition</title>
+  <title>SBKV CRICKET 3D — Pro Scale + Add-ons</title>
   <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
@@ -202,7 +202,7 @@
     .audio-dots { display: flex; gap: 5px; align-items: center; }
     .audio-dot { width: 8px; height: 8px; border-radius: 50%; background: #475569; }
     .audio-dot.ready { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
-    .history-box { text-align: left; background: #020617; border: 1px solid rgba(56,189,248,.35); border-radius: 12px; padding: 10px; max-height: 165px; overflow: auto; font-size: 11px; }
+    .history-box { text-align: left; background: #020617; border: 1px solid rgba(56,189,248,.35); border-radius: 12px; padding: 10px; max-height: 185px; overflow: auto; font-size: 11px; }
 
     .overlay-card { position: fixed; inset: 0; z-index: 25; display: none; place-items: center; background: rgba(2,6,23,0.78); backdrop-filter: blur(4px); }
     .overlay-card.show { display: grid; }
@@ -269,9 +269,9 @@
 
     <div id="start-screen" class="start-screen">
       <div class="menu-box">
-        <div class="menu-badge">ICC BROADCAST 3D • PRO SCALE</div>
+        <div class="menu-badge">ICC BROADCAST 3D • PRO SCALE + ADD-ONS</div>
         <h1 class="menu-title">SBKV CRICKET</h1>
-        <p class="menu-sub">ব্যালান্সড প্রো-স্কেল স্টেডিয়াম, বড় প্লেয়ার, ২-ইনিংস ম্যাচ ও ডুয়াল-সাইড ক্রিয়াজ — <strong>PLAY MATCH</strong> চাপো</p>
+        <p class="menu-sub">৬-টাওয়ার ফ্লাডলাইট, LED রিং, জম্বোট্রন, কাস্টম কিট ও ২-ইনিংস ম্যাচ — <strong>PLAY MATCH</strong> চাপো</p>
         <div class="menu-grid">
           <div class="menu-field"><label>TEAM</label><select id="menu-team" class="menu-select"><option value="BENSTOK">বেনস্টোক XI (লাল)</option><option value="BAWNA">বওনা XI (নীল)</option></select></div>
           <div class="menu-field"><label>TOSS CHOICE</label><select id="menu-mode" class="menu-select"><option value="BAT">BAT FIRST (2 INNINGS)</option><option value="BOWL">BOWL FIRST (2 INNINGS)</option><option value="CHASE">TARGET CHASE</option></select></div>
@@ -286,7 +286,7 @@
         </div>
         <div class="creator-promo">
           <img id="promo-logo" src="./assets/images/gb-logo.png" alt="FlexMakerG Logo" />
-          <span>Official Build by <strong>FlexMakerG</strong> • SBKV Cricket</span>
+          <span>Official Build by <strong>FlexMakerG</strong> • SBKV Cricket Pro</span>
         </div>
       </div>
     </div>
@@ -435,9 +435,10 @@
         </div>
         <div class="history-box">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <strong style="color:#38bdf8;">MATCH HISTORY</strong>
+            <strong style="color:#38bdf8;">TELEMETRY &amp; MATCH HISTORY</strong>
             <button id="clear-history-btn" class="pill-btn" style="background:#7f1d1d;color:#fff;" type="button">CLEAR</button>
           </div>
+          <div id="perf-telemetry" style="color:#4ade80;margin-bottom:6px;font-weight:700;">FPS: -- | Draw Calls: --</div>
           <div id="history-list" style="color:#cbd5e1;line-height:1.5;">No matches saved yet.</div>
           <div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.12);">
             <strong style="color:#facc15;">AUDIO FILE CHECKER</strong>
@@ -481,10 +482,12 @@
     const bootErrEl = document.getElementById("boot-err");
     function showBootError(msg) { bootErrEl.textContent = msg; bootErrEl.classList.add("show"); }
     window.addEventListener("error", ev => showBootError("Error: " + (ev.message || "Unknown")));
+    window.addEventListener("unhandledrejection", ev => console.warn("Async warning:", ev.reason));
 
     if (typeof THREE === "undefined") {
       showBootError("Three.js লোড হয়নি। ইন্টারনেট/CDN চেক করো বা local three.min.js বসাও।");
     } else {
+      const startScreen = document.getElementById("start-screen");
       const rotateHintEl = document.getElementById("rotate-hint");
       document.getElementById("dismiss-rotate-btn").onclick = () => rotateHintEl.classList.add("dismissed");
       async function requestLandscapeFullscreen() {
@@ -591,10 +594,23 @@
       const FIELD_RADIUS = 62, ROPE_RADIUS = 56, RADAR_MAX_R = 58;
       const canvas = document.getElementById("scene"), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
       renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.28;
-      const scene = new THREE.Scene(); scene.background = new THREE.Color(0x60a5fa); scene.fog = new THREE.FogExp2(0x93c5fd, 0.0025);
+      const scene = new THREE.Scene(); scene.background = new THREE.Color(0x60a5fa); scene.fog = new THREE.FogExp2(0x93c5fd, 0.0022);
       const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 380);
       const hemiLight = new THREE.HemisphereLight(0xe0f7ff, 0x1f522d, 1.35); scene.add(hemiLight);
       const sun = new THREE.DirectionalLight(0xffffff, 2.45); sun.position.set(20, 32, 16); sun.castShadow = true; scene.add(sun);
+
+      let camShakeTime = 0, camShakeAmp = 0;
+      function triggerCameraShake(amp = 0.25, dur = 0.28) { camShakeAmp = Math.max(camShakeAmp, amp); camShakeTime = Math.max(camShakeTime, dur); }
+
+      function makeSkyTexture(topHex, midHex, botHex) {
+        const c = document.createElement("canvas"); c.width = 64; c.height = 512; const ctx = c.getContext("2d");
+        const g = ctx.createLinearGradient(0, 0, 0, 512);
+        g.addColorStop(0, topHex); g.addColorStop(0.55, midHex); g.addColorStop(1, botHex);
+        ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 512);
+        const tex = new THREE.CanvasTexture(c); tex.needsUpdate = true; return tex;
+      }
+      const skyMat = new THREE.MeshBasicMaterial({ map: makeSkyTexture("#1d4ed8", "#60a5fa", "#dbeafe"), side: THREE.BackSide, depthWrite: false });
+      const skyDome = new THREE.Mesh(new THREE.SphereGeometry(260, 32, 24), skyMat); scene.add(skyDome);
 
       function makeFieldTexture() {
         const c = document.createElement("canvas"); c.width = c.height = 1024; const ctx = c.getContext("2d");
@@ -604,6 +620,25 @@
       }
       const outfield = new THREE.Mesh(new THREE.CircleGeometry(FIELD_RADIUS, 72), new THREE.MeshStandardMaterial({ map: makeFieldTexture(), roughness: 0.82 })); outfield.rotation.x = -Math.PI / 2; outfield.receiveShadow = true; scene.add(outfield);
       const rope = new THREE.Mesh(new THREE.TorusGeometry(ROPE_RADIUS, 0.2, 12, 112), new THREE.MeshStandardMaterial({ color: 0xffffff })); rope.rotation.x = Math.PI / 2; rope.position.y = 0.09; scene.add(rope);
+
+      const ledBoundaryRing = new THREE.Mesh(
+        new THREE.TorusGeometry(ROPE_RADIUS + 1.15, 0.28, 12, 140),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x38bdf8, emissiveIntensity: 0.45, roughness: 0.25 })
+      );
+      ledBoundaryRing.rotation.x = Math.PI / 2; ledBoundaryRing.position.y = 0.45; scene.add(ledBoundaryRing);
+
+      const jumbotronCanvas = document.createElement("canvas"); jumbotronCanvas.width = 512; jumbotronCanvas.height = 160;
+      const jCtx = jumbotronCanvas.getContext("2d"), jTex = new THREE.CanvasTexture(jumbotronCanvas);
+      function paintJumbotron(headline = "SBKV CRICKET 3D", sub = "ICC PRO BROADCAST", accent = "#facc15") {
+        jCtx.fillStyle = "#060b19"; jCtx.fillRect(0, 0, 512, 160);
+        jCtx.strokeStyle = accent; jCtx.lineWidth = 8; jCtx.strokeRect(8, 8, 496, 144);
+        jCtx.fillStyle = accent; jCtx.font = "900 44px system-ui, sans-serif"; jCtx.textAlign = "center"; jCtx.fillText(headline, 256, 72);
+        jCtx.fillStyle = "#e2e8f0"; jCtx.font = "700 22px system-ui, sans-serif"; jCtx.fillText(sub, 256, 118);
+        jTex.needsUpdate = true;
+      }
+      paintJumbotron();
+      const jumbotron = new THREE.Mesh(new THREE.PlaneGeometry(24, 7.5), new THREE.MeshBasicMaterial({ map: jTex, side: THREE.DoubleSide }));
+      jumbotron.position.set(0, 17.5, -76); jumbotron.lookAt(0, 12, 0); scene.add(jumbotron);
 
       const adBoards = [], adColors = [0xfacc15, 0xef4444, 0x38bdf8, 0x22c55e, 0xd946ef];
       for (let i = 0; i < 28; i++) {
@@ -624,17 +659,26 @@
       for (let i = 0; i < spectatorCount; i++) { const tier = tiers[i % tiers.length], ang = (i / spectatorCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.038, rad = tier.r + 0.65 + (Math.random() - 0.5) * 1.6, y = tier.y + 1.4; dummy.position.set(Math.cos(ang) * rad, y, Math.sin(ang) * rad); dummy.lookAt(0, y, 0); dummy.updateMatrix(); spectators.setMatrixAt(i, dummy.matrix); spectators.setColorAt(i, new THREE.Color(fanPalette[i % fanPalette.length])); spectatorBase.push({ ang, rad, y, phase: Math.random() * Math.PI * 2 }); }
       spectators.instanceMatrix.needsUpdate = true; if (spectators.instanceColor) spectators.instanceColor.needsUpdate = true; scene.add(spectators);
 
+      const flashCount = 90, flashGeo = new THREE.BufferGeometry(), flashPos = new Float32Array(flashCount * 3);
+      for (let i = 0; i < flashCount; i++) { const ang = Math.random() * Math.PI * 2, rad = 64 + Math.random() * 11; flashPos[i * 3] = Math.cos(ang) * rad; flashPos[i * 3 + 1] = 5 + Math.random() * 12; flashPos[i * 3 + 2] = Math.sin(ang) * rad; }
+      flashGeo.setAttribute("position", new THREE.BufferAttribute(flashPos, 3));
+      const crowdFlashes = new THREE.Points(flashGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 1.4, transparent: true, opacity: 0 }));
+      scene.add(crowdFlashes);
+
       const floodLights = [];
-      function addFloodlight(x, z) {
+      function addProFloodlight(x, z) {
         const tower = new THREE.Group();
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.82, 40, 12), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65 })); pole.position.y = 20; tower.add(pole);
-        const frame = new THREE.Mesh(new THREE.BoxGeometry(9.6, 4.1, 1.0), new THREE.MeshStandardMaterial({ color: 0x1e293b })); frame.position.y = 40; frame.lookAt(0, 0, 0); tower.add(frame);
-        const panel = new THREE.Mesh(new THREE.BoxGeometry(8.8, 3.1, 0.38), new THREE.MeshBasicMaterial({ color: 0xfffde7 })); panel.position.set(0, 40, 0.45); panel.lookAt(0, 0, 0); tower.add(panel);
-        const beam = new THREE.Mesh(new THREE.ConeGeometry(17, 45, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff7cc, transparent: true, opacity: 0.06, side: THREE.DoubleSide, depthWrite: false })); beam.position.set(-x * 0.26, 20, -z * 0.26); beam.lookAt(0, 0, 0); beam.rotateX(Math.PI / 2); tower.add(beam);
-        const light = new THREE.PointLight(0xfff4d6, 2.4, 145); light.position.set(0, 39, 0); tower.add(light);
-        tower.position.set(x, 0, z); scene.add(tower); floodLights.push({ light, beam });
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.85, 44, 12), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.75, roughness: 0.3 })); pole.position.y = 22; tower.add(pole);
+        const bank = new THREE.Group(); bank.position.set(0, 44, 0);
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(11.5, 4.8, 1.2), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 })); bank.add(frame);
+        [-3.2, 3.2].forEach(px => { const panel = new THREE.Mesh(new THREE.BoxGeometry(4.6, 3.4, 0.35), new THREE.MeshBasicMaterial({ color: 0xfffef0 })); panel.position.set(px, 0, 0.65); bank.add(panel); });
+        bank.lookAt(0, 2, 0); tower.add(bank);
+        const beam = new THREE.Mesh(new THREE.ConeGeometry(21, 52, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0.06, side: THREE.DoubleSide, depthWrite: false }));
+        beam.position.set(-x * 0.25, 21, -z * 0.25); beam.lookAt(0, 0, 0); beam.rotateX(Math.PI / 2); tower.add(beam);
+        const light = new THREE.PointLight(0xfff4d6, 2.6, 175); light.position.set(0, 42, 0); tower.add(light);
+        tower.position.set(x, 0, z); scene.add(tower); floodLights.push({ tower, light, beam });
       }
-      [[54,54],[-54,54],[54,-54],[-54,-54]].forEach(([x,z]) => addFloodlight(x,z));
+      [[56,56],[-56,56],[56,-56],[-56,-56],[78,0],[-78,0]].forEach(([x,z]) => addProFloodlight(x,z));
 
       let currentWeather = "DAY", camMode = "BACK";
       const camDesiredPos = new THREE.Vector3(0, 7.8, 17.6), camDesiredLook = new THREE.Vector3(0, 1.85, -2.5), camCurrentLook = new THREE.Vector3(0, 1.85, -2.5);
@@ -653,10 +697,24 @@
 
       function applyWeather(w) {
         currentWeather = w; document.getElementById("menu-weather").value = w; document.getElementById("weather-select").value = w;
-        if (w === "DAY") { scene.background.setHex(0x60a5fa); scene.fog.color.setHex(0x93c5fd); hemiLight.intensity = 1.45; sun.color.setHex(0xffffff); sun.intensity = 2.6; renderer.toneMappingExposure = 1.1; }
-        else if (w === "SUNSET") { scene.background.setHex(0x7c2d12); scene.fog.color.setHex(0xc2410c); hemiLight.intensity = 1.1; sun.color.setHex(0xfb923c); sun.intensity = 2.3; renderer.toneMappingExposure = 1.22; }
-        else { scene.background.setHex(0x070d1f); scene.fog.color.setHex(0x070d1f); hemiLight.intensity = 1.05; sun.color.setHex(0xfff4d6); sun.intensity = 2.15; renderer.toneMappingExposure = 1.28; }
-        floodLights.forEach(fl => { fl.beam.visible = w !== "DAY"; fl.light.intensity = w === "DAY" ? 0.3 : 2.3; });
+        if (w === "DAY") {
+          scene.background.setHex(0x60a5fa); scene.fog.color.setHex(0x93c5fd);
+          skyMat.map = makeSkyTexture("#1d4ed8", "#60a5fa", "#dbeafe");
+          ledBoundaryRing.material.emissive.setHex(0x38bdf8); ledBoundaryRing.material.emissiveIntensity = 0.35;
+          hemiLight.intensity = 1.45; sun.color.setHex(0xffffff); sun.intensity = 2.6; renderer.toneMappingExposure = 1.1;
+        } else if (w === "SUNSET") {
+          scene.background.setHex(0x7c2d12); scene.fog.color.setHex(0xc2410c);
+          skyMat.map = makeSkyTexture("#311042", "#c2410c", "#fdba74");
+          ledBoundaryRing.material.emissive.setHex(0xf97316); ledBoundaryRing.material.emissiveIntensity = 0.9;
+          hemiLight.intensity = 1.1; sun.color.setHex(0xfb923c); sun.intensity = 2.3; renderer.toneMappingExposure = 1.22;
+        } else {
+          scene.background.setHex(0x070d1f); scene.fog.color.setHex(0x070d1f);
+          skyMat.map = makeSkyTexture("#020617", "#0b1736", "#172554");
+          ledBoundaryRing.material.emissive.setHex(0x22d3ee); ledBoundaryRing.material.emissiveIntensity = 1.45;
+          hemiLight.intensity = 1.05; sun.color.setHex(0xfff4d6); sun.intensity = 2.15; renderer.toneMappingExposure = 1.28;
+        }
+        skyMat.needsUpdate = true;
+        floodLights.forEach(fl => { fl.beam.visible = w !== "DAY"; fl.light.intensity = w === "DAY" ? 0.3 : 2.5; });
       }
       document.getElementById("weather-select").onchange = e => applyWeather(e.target.value);
 
@@ -675,6 +733,10 @@
 
       const pitchRing = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.52, 28), new THREE.MeshBasicMaterial({ color: 0xf0abfc, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })); pitchRing.rotation.x = -Math.PI / 2; pitchRing.position.set(0, 0.065, 5.5); scene.add(pitchRing);
       const pitchBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.0, 10), new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.45 })); pitchBeacon.position.set(0, 1.0, 5.5); scene.add(pitchBeacon);
+
+      const bounceMarker = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.42, 20), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0 }));
+      bounceMarker.rotation.x = -Math.PI / 2; scene.add(bounceMarker);
+      let bounceMarkerTimer = 0;
 
       const stumpWoodMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x00e5ff, emissiveIntensity: 0.45, roughness: 0.3, metalness: 0.25 });
       const bailMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x00e5ff, emissiveIntensity: 0.65, roughness: 0.2 });
@@ -695,7 +757,7 @@
       batterStumpGroup.position.set(0, 0, 9.2); scene.add(batterStumpGroup);
 
       function resetStumps() { stumpWobbleTime = 0; stumpWobbleAmp = 0; batterStumpGroup.rotation.set(0, 0, 0); batterStumpPieces.forEach(p => { p.position.copy(p.userData.homePos); p.rotation.set(0, 0, p.userData.isBail ? Math.PI / 2 : 0); p.userData.vel.set(0, 0, 0); p.userData.rotVel.set(0, 0, 0); p.userData.flying = false; }); }
-      function wobbleStumps(amp = 0.26) { stumpWobbleTime = 0.95; stumpWobbleAmp = amp; triggerLedFlash(0xfacc15); playSfx("rattle", false); }
+      function wobbleStumps(amp = 0.26) { stumpWobbleTime = 0.95; stumpWobbleAmp = amp; triggerLedFlash(0xfacc15); triggerCameraShake(0.18, 0.25); playSfx("rattle", false); }
       function shatterStumps(dirZ = 1, impactX = 0) {
         batterStumpPieces.forEach((p, idx) => {
           p.userData.flying = true;
@@ -703,7 +765,7 @@
           p.userData.vel.set(spread + (Math.random() - 0.5) * 2.2, p.userData.isBail ? 7.8 + Math.random() * 2.5 : 4.8 + Math.random() * 3.4, (7.5 + Math.random() * 4.5) * dirZ);
           p.userData.rotVel.set((Math.random() - 0.5) * 18, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 18);
         });
-        triggerLedFlash(0xff1744);
+        triggerLedFlash(0xff1744); triggerCameraShake(0.38, 0.42);
       }
 
       let crowdCheerTimer = 0, stumpFlashTimer = null;
@@ -720,9 +782,10 @@
       function makeJerseyTexture(hexColor, stripeHex, numberText) {
         const c = document.createElement("canvas"); c.width = c.height = 256; const ctx = c.getContext("2d");
         ctx.fillStyle = hexColor; ctx.fillRect(0, 0, 256, 256);
-        ctx.fillStyle = stripeHex; ctx.fillRect(0, 0, 256, 26); ctx.fillRect(0, 0, 34, 256); ctx.fillRect(222, 0, 34, 256);
+        ctx.fillStyle = stripeHex; ctx.fillRect(0, 0, 256, 28); ctx.fillRect(0, 0, 34, 256); ctx.fillRect(222, 0, 34, 256);
+        ctx.fillStyle = "rgba(255,255,255,0.18)"; ctx.fillRect(0, 92, 256, 12);
         ctx.fillStyle = "#ffffff"; ctx.font = "900 92px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.strokeStyle = "rgba(2,6,23,0.75)"; ctx.lineWidth = 8; ctx.strokeText(String(numberText), 128, 142); ctx.fillText(String(numberText), 128, 142);
+        ctx.strokeStyle = "rgba(2,6,23,0.8)"; ctx.lineWidth = 8; ctx.strokeText(String(numberText), 128, 146); ctx.fillText(String(numberText), 128, 146);
         const tex = new THREE.CanvasTexture(c); tex.needsUpdate = true; return tex;
       }
 
@@ -804,7 +867,7 @@
       const keeper = makePlayer(0x2563eb, false, "01", "#facc15", 2.16); keeper.position.set(0.05, 0, 11.4); scene.add(keeper);
       let keeperDiveTimer = 0, keeperDiveDir = 0;
 
-      const TEAMS = { BENSTOK: { name: "বেনস্টোক XI", color: 0xdc2626, stripe: "#0f172a" }, BAWNA: { name: "বওনা XI", color: 0x2563eb, stripe: "#facc15" } };
+      const TEAMS = { BENSTOK: { name: "বেনস্টোক XI", color: 0xdc2626, stripe: "#facc15" }, BAWNA: { name: "বওনা XI", color: 0x2563eb, stripe: "#38bdf8" } };
       let selectedTeam = "BENSTOK", batterHand = "RHB", creaseSide = "OVER";
       const batter = makePlayer(TEAMS.BENSTOK.color, true, "18", TEAMS.BENSTOK.stripe, 2.38); batter.position.set(0.6, 0, 8.3); scene.add(batter);
       const bowler = makePlayer(TEAMS.BAWNA.color, false, "95", TEAMS.BAWNA.stripe, 2.28); bowler.position.set(-0.78, 0, -14.2); bowler.rotation.y = Math.PI; scene.add(bowler);
@@ -859,6 +922,7 @@
       document.getElementById("ai-field-select").onchange = e => { aiAutoField = e.target.value === "ON"; toastEl.textContent = aiAutoField ? "AI AUTO FIELD ON" : "AI AUTO FIELD OFF"; };
 
       const ball = new THREE.Mesh(new THREE.SphereGeometry(0.28, 22, 22), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25, metalness: 0.05 })); ball.castShadow = true; scene.add(ball);
+      const ballVel = new THREE.Vector3();
       const TRAIL_MAX = 24, trailPositions = new Float32Array(TRAIL_MAX * 3), trailGeo = new THREE.BufferGeometry(); trailGeo.setAttribute("position", new THREE.BufferAttribute(trailPositions, 3)); scene.add(new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.8 })));
       let trailPoints = []; function resetTrail() { trailPoints = []; trailPositions.fill(0); trailGeo.attributes.position.needsUpdate = true; }
 
@@ -885,7 +949,7 @@
       let bowlerType = "FAST", shotStyle = "DEFENCE", sixStreak = 0;
       let autoPlayActive = false, freeHit = false, state = "IDLE", closeWobbleDone = false;
       let autoBowlTimer = null, batSwingTimer = 0, batShotType = "STRAIGHT", runupTimer = 0, pendingDelivery = false;
-      let ballVel = new THREE.Vector3(), pitchTarget = new THREE.Vector3(0, 0.05, 5.5);
+      let pitchTarget = new THREE.Vector3(0, 0.05, 5.5);
       let aiWillHit = false, shotLofted = false, maxSpeedKph = 0;
       let overStats = { runs: 0, wkts: 0, fours: 0, sixes: 0, extras: 0 };
       let replayFrames = [], replayIdx = 0, inReplay = false, prevBallZ = -9.8;
@@ -901,6 +965,14 @@
       const freeHitPill = document.getElementById("freehit-pill"), milestonePill = document.getElementById("milestone-pill"), powerPill = document.getElementById("power-pill"), skillPill = document.getElementById("skill-pill");
       const overlayCard = document.getElementById("overlay-card"), cardTitle = document.getElementById("card-title"), cardDesc = document.getElementById("card-desc");
       const settingsModal = document.getElementById("settings-modal"), replayBadge = document.getElementById("replay-badge"), shotToggle = document.getElementById("shot-toggle"), bowlTypeGroup = document.getElementById("bowl-type-group"), tickerEl = document.getElementById("ticker");
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden && gameStarted) {
+          paused = true; clearTimeout(autoBowlTimer); if (audioEngine) audioEngine.stopReplayAudio();
+        } else if (!document.hidden && gameStarted && !settingsModal.classList.contains("show") && !overlayCard.classList.contains("show")) {
+          paused = false;
+        }
+      });
 
       let lastHudSig = "";
       function pulseScoreboard() { sbBar.classList.remove("pulse"); void sbBar.offsetWidth; sbBar.classList.add("pulse"); }
@@ -966,6 +1038,7 @@
         tickerEl.textContent = activeTarget !== null
           ? `INN ${innings} • TARGET ${activeTarget} • NEED ${Math.max(0, activeTarget - s.runs)} IN ${left}`
           : `INN ${innings} • ${TEAMS[selectedTeam].name} • ${currentFieldSet} • ${left} BALLS LEFT`;
+        paintJumbotron(`${s.runs}/${s.wkts}`, `OV ${Math.floor(s.balls / 6)}.${s.balls % 6} • ${TEAMS[selectedTeam].name}`, freeHit ? "#e879f9" : "#facc15");
         syncBadges();
         const sig = `${innings}|${mode}|${s.runs}|${s.wkts}|${s.balls}|${activeTarget}`;
         if (sig !== lastHudSig) { lastHudSig = sig; pulseScoreboard(); }
@@ -1049,7 +1122,7 @@
       function pushBallLog(label, kind = "") { const d = document.createElement("div"); d.className = "sb-ball " + kind; d.textContent = label; ballsEl.appendChild(d); if (ballsEl.children.length > 6) ballsEl.removeChild(ballsEl.firstChild); }
 
       function resetBall() {
-        clearReplayState(); state = "IDLE"; aiWillHit = false; shotLofted = false; closeWobbleDone = false; replayFrames = []; pendingDelivery = false; runupTimer = 0;
+        clearReplayState(); state = "IDLE"; aiWillHit = false; shotLofted = false; closeWobbleDone = false; replayFrames = []; pendingDelivery = false; runupTimer = 0; bounceMarkerTimer = 0; bounceMarker.material.opacity = 0;
         const creaseSign = creaseSide === "ROUND" ? -1 : 1;
         bowler.position.set(-0.78 * creaseSign, 0, -14.2);
         bowler.userData.armPivot.rotation.x = 0; bowler.userData.rArmPivot.rotation.x = 0;
@@ -1145,8 +1218,8 @@
           const pBoost = powerBoost ? 1.16 : 1.0, tBoost = timingPct >= 82 ? 1.1 : 1.0;
           const dirSign = (dx > 20 ? 1 : dx < -20 ? -1 : (Math.random() > 0.5 ? 1 : -1)) * (batterHand === "LHB" ? -1 : 1);
           if (shotStyle === "DEFENCE") { shotLofted = false; ballVel.set(dirSign * (2.2 + Math.random() * 2.2), 1.6, -(5.5 + Math.random() * 2.8)); showShotArrow("🛡 PUSH BLOCK"); toastEl.textContent = `PUSH BLOCK • ${tag}!`; }
-          else if (shotStyle === "GROUND") { shotLofted = false; const speedZ = -(28 + Math.min(15, (Math.hypot(dx, dy) / dt) * 13)) * pBoost * tBoost; const speedX = (Math.abs(dx) > 20 ? (dx / 105) * 22 : dirSign * 14) * pBoost; ballVel.set(speedX, 2.1, speedZ); showShotArrow("→ STROKE"); toastEl.textContent = `STROKE SHOT • ${tag}!`; }
-          else { shotLofted = true; const speedZ = -(32 + Math.min(17, (Math.hypot(dx, dy) / dt) * 15)) * pBoost * tBoost; const speedX = (Math.abs(dx) > 20 ? (dx / 105) * 24 : dirSign * 13) * pBoost; ballVel.set(speedX, 18.0 * pBoost * tBoost, speedZ); showShotArrow("↗ LOFT SIX"); toastEl.textContent = `LOFT SHOT • ${tag}!`; }
+          else if (shotStyle === "GROUND") { shotLofted = false; const speedZ = -(28 + Math.min(15, (Math.hypot(dx, dy) / dt) * 13)) * pBoost * tBoost; const speedX = (Math.abs(dx) > 20 ? (dx / 105) * 22 : dirSign * 14) * pBoost; ballVel.set(speedX, 2.1, speedZ); showShotArrow("→ STROKE"); toastEl.textContent = `STROKE SHOT • ${tag}!`; triggerCameraShake(0.14, 0.18); }
+          else { shotLofted = true; const speedZ = -(32 + Math.min(17, (Math.hypot(dx, dy) / dt) * 15)) * pBoost * tBoost; const speedX = (Math.abs(dx) > 20 ? (dx / 105) * 24 : dirSign * 13) * pBoost; ballVel.set(speedX, 18.0 * pBoost * tBoost, speedZ); showShotArrow("↗ LOFT SIX"); toastEl.textContent = `LOFT SHOT • ${tag}!`; triggerCameraShake(0.24, 0.28); }
           state = "HIT"; sparkMesh.position.copy(ball.position); sparkTimer = 0.22; playSfx("hit", false); triggerHaptic(shotLofted ? "six" : "shot");
         }
       }
@@ -1259,16 +1332,40 @@
       };
 
       const clock = new THREE.Clock();
+      let fpsFrames = 0, fpsTimer = 0;
+      const perfEl = document.getElementById("perf-telemetry");
+
       function animate() {
         requestAnimationFrame(animate);
         try {
           const dt = Math.min(clock.getDelta(), 0.033), t = clock.elapsedTime, cfg = LEVELS[level];
+          fpsFrames++; fpsTimer += dt;
+          if (fpsTimer >= 1.0 && perfEl) {
+            const fps = Math.round(fpsFrames / fpsTimer);
+            const calls = renderer.info && renderer.info.render ? renderer.info.render.calls : "--";
+            perfEl.textContent = `FPS: ${fps} | Draw Calls: ${calls}`;
+            fpsFrames = 0; fpsTimer = 0;
+          }
+
           if (crowdCheerTimer > 0) crowdCheerTimer -= dt; const cheerBoost = crowdCheerTimer > 0 ? 1.6 : 1.0;
           for (let i = 0; i < spectatorCount; i += 3) { const sp = spectatorBase[i], jump = Math.max(0, Math.sin(t * 4.5 * cheerBoost + sp.phase)) * 0.42 * cheerBoost; dummy.position.set(Math.cos(sp.ang) * sp.rad, sp.y + jump, Math.sin(sp.ang) * sp.rad); dummy.lookAt(0, sp.y + jump, 0); dummy.updateMatrix(); spectators.setMatrixAt(i, dummy.matrix); }
           spectators.instanceMatrix.needsUpdate = true;
-          if (adWaveTimer > 0) { adWaveTimer -= dt; adBoards.forEach((b, i) => { const w = Math.sin(t * 14 - i * 0.5) > 0; b.material.emissive.setHex(w ? adWaveColor : adColors[i % adColors.length]); b.material.emissiveIntensity = w ? 2.2 : 0.35; }); }
+
+          crowdFlashes.material.opacity = currentWeather === "NIGHT" ? (0.18 + Math.max(0, Math.sin(t * 17)) * (crowdCheerTimer > 0 ? 0.72 : 0.25)) : 0;
+
+          if (adWaveTimer > 0) {
+            adWaveTimer -= dt;
+            ledBoundaryRing.material.emissive.setHex(adWaveColor);
+            ledBoundaryRing.material.emissiveIntensity = 2.6;
+            adBoards.forEach((b, i) => { const w = Math.sin(t * 14 - i * 0.5) > 0; b.material.emissive.setHex(w ? adWaveColor : adColors[i % adColors.length]); b.material.emissiveIntensity = w ? 2.2 : 0.35; });
+          } else {
+            ledBoundaryRing.material.emissive.setHex(currentWeather === "NIGHT" ? 0x22d3ee : currentWeather === "SUNSET" ? 0xf97316 : 0x38bdf8);
+            ledBoundaryRing.material.emissiveIntensity = currentWeather === "NIGHT" ? 1.45 : currentWeather === "SUNSET" ? 0.9 : 0.35;
+          }
+
           if (swingArcTimer > 0) { swingArcTimer -= dt; swingArc.material.opacity = (swingArcTimer / 0.25) * 0.72; swingArc.rotation.z += dt * 12; } else swingArc.material.opacity = 0;
           if (sparkTimer > 0) { sparkTimer -= dt; sparkMesh.material.opacity = sparkTimer / 0.22; sparkMesh.scale.setScalar(1 + (0.22 - sparkTimer) * 6); } else sparkMesh.material.opacity = 0;
+          if (bounceMarkerTimer > 0) { bounceMarkerTimer -= dt; bounceMarker.material.opacity = Math.max(0, bounceMarkerTimer / 0.75) * 0.85; bounceMarker.scale.setScalar(1 + (0.75 - bounceMarkerTimer) * 1.4); } else bounceMarker.material.opacity = 0;
           pitchRing.scale.setScalar(1 + Math.sin(t * 6) * 0.14);
 
           const breathe = Math.sin(t * 2.8) * 0.022;
@@ -1343,7 +1440,7 @@
           if (umpireSignalTimer > 0) { umpireSignalTimer -= dt; if (umpireSignalType === "OUT") umpire.userData.armPivot.rotation.x = -2.6; else if (umpireSignalType === "SIX") umpire.userData.armPivot.rotation.x = -3.1; else umpire.userData.armPivot.rotation.z = -1.4; } else { umpire.userData.armPivot.rotation.x *= 0.85; umpire.userData.armPivot.rotation.z *= 0.85; }
           if (stumpWobbleTime > 0) { stumpWobbleTime -= dt; const d = Math.max(0, stumpWobbleTime / 0.95); batterStumpGroup.rotation.z = Math.sin(t * 36) * stumpWobbleAmp * d; batterStumpGroup.rotation.x = Math.cos(t * 28) * stumpWobbleAmp * 0.5 * d; } else { batterStumpGroup.rotation.z *= 0.82; batterStumpGroup.rotation.x *= 0.82; }
           batterStumpPieces.forEach(p => { if (!p.userData.flying) return; p.userData.vel.y -= 15.5 * dt; p.position.addScaledVector(p.userData.vel, dt); p.rotation.x += p.userData.rotVel.x * dt; p.rotation.y += p.userData.rotVel.y * dt; p.rotation.z += p.userData.rotVel.z * dt; if (p.position.y < 0.06) { p.position.y = 0.06; p.userData.vel.y *= -0.42; p.userData.vel.x *= 0.72; p.userData.vel.z *= 0.72; } });
-          floodLights.forEach((fl, idx) => { fl.light.intensity = currentWeather === "DAY" ? 0.3 : (2.1 + Math.sin(t * 2.2 + idx) * 0.22); fl.beam.material.opacity = crowdCheerTimer > 0 ? 0.13 : 0.07; });
+          floodLights.forEach((fl, idx) => { fl.light.intensity = currentWeather === "DAY" ? 0.3 : (2.3 + Math.sin(t * 2.2 + idx) * 0.25); fl.beam.material.opacity = crowdCheerTimer > 0 ? 0.13 : 0.07; });
 
           fielders.forEach(f => {
             if (f.userData.diveTimer > 0) {
@@ -1367,7 +1464,12 @@
                 ball.position.y = 0.28; const bounceFactor = (state === "HIT" && shotStyle === "GROUND") ? 0.22 : 0.48;
                 ballVel.y = Math.abs(ballVel.y) * bounceFactor;
                 if (state === "HIT" && shotStyle === "DEFENCE") ballVel.z *= 0.52;
-                if (!ball.userData.bounced && state === "BOWLING") { ball.userData.bounced = true; ballVel.x += (ball.userData.spinTurn || 0) * 0.65; }
+                if (!ball.userData.bounced && state === "BOWLING") {
+                  ball.userData.bounced = true;
+                  ballVel.x += (ball.userData.spinTurn || 0) * 0.65;
+                  bounceMarker.position.set(ball.position.x, 0.06, ball.position.z);
+                  bounceMarker.scale.setScalar(1); bounceMarkerTimer = 0.75;
+                }
               }
               replayFrames.push({ x: ball.position.x, y: ball.position.y, z: ball.position.z });
               trailPoints.push(ball.position.clone()); if (trailPoints.length > TRAIL_MAX) trailPoints.shift();
@@ -1382,13 +1484,23 @@
               else if (state === "BOWLING" && !inReplay && ball.position.z > 13.5) finishBall(".", 0, 0, ball.userData.wide ? "WIDE BALL (+1)" : ball.userData.noBall ? "NO BALL (+1)" : "DOT BALL");
               else if (state !== "IDLE" && !inReplay && ball.position.length() > ROPE_RADIUS - 2.5) {
                 const isSix = shotLofted && ball.position.y > 2.4, r = state === "HIT" ? (shotStyle === "DEFENCE" ? 0 : isSix ? 6 : 4) : 0;
-                if (r === 6) { triggerLedFlash(0x00ff88); triggerBoundaryWave(0x22c55e); triggerHaptic("six"); showEventBanner("MASSIVE SIX!", "six"); triggerUmpireSignal("SIX"); startReplayThenFinish("6", 6, 0, "MASSIVE SIX!", "six", { isBoundaryReplay: true }); }
-                else if (r === 4) { triggerBoundaryWave(0x38bdf8); showEventBanner("FOUR!", "four"); finishBall("4", 4, 0, "CRISP FOUR!", "four"); }
+                if (r === 6) { triggerLedFlash(0x00ff88); triggerBoundaryWave(0x22c55e); triggerCameraShake(0.32, 0.35); triggerHaptic("six"); showEventBanner("MASSIVE SIX!", "six"); triggerUmpireSignal("SIX"); startReplayThenFinish("6", 6, 0, "MASSIVE SIX!", "six", { isBoundaryReplay: true }); }
+                else if (r === 4) { triggerBoundaryWave(0x38bdf8); triggerCameraShake(0.16, 0.22); showEventBanner("FOUR!", "four"); finishBall("4", 4, 0, "CRISP FOUR!", "four"); }
                 else finishBall(".", 0, 0, "DOT BALL");
               }
               updateRadar();
             }
-            updateCamera(false); camera.position.lerp(camDesiredPos, 0.12); camCurrentLook.lerp(camDesiredLook, 0.14); camera.lookAt(camCurrentLook);
+            updateCamera(false);
+            camera.position.lerp(camDesiredPos, 0.12);
+            if (camShakeTime > 0) {
+              camShakeTime -= dt;
+              const mag = camShakeAmp * Math.max(0, camShakeTime / 0.35);
+              camera.position.x += (Math.random() - 0.5) * mag;
+              camera.position.y += (Math.random() - 0.5) * mag;
+              if (camShakeTime <= 0) camShakeAmp = 0;
+            }
+            camCurrentLook.lerp(camDesiredLook, 0.14);
+            camera.lookAt(camCurrentLook);
           } else if (!gameStarted) { camera.position.set(Math.sin(t * 0.18) * 38, 18.5, Math.cos(t * 0.18) * 38); camera.lookAt(0, 1.6, 0); }
           renderer.render(scene, camera);
         } catch (err) { showBootError("Frame Guard: " + err.message); }
