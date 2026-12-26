@@ -330,29 +330,80 @@
       crowd: "./assets/audio/crowd.mp3"
     };
 
+    let audioEngine = null;
+    let muted = false;
+    let replayToken = 0;
+    let replayIntervalId = null;
+
+    function syncAudioDots() {
+      document.querySelectorAll("#audio-dots .audio-dot").forEach((dot) => {
+        dot.classList.toggle("ready", !!(audioEngine && audioEngine.ready[dot.dataset.k]));
+      });
+    }
+
+    function renderAudioFileChecker() {
+      const outEl = document.getElementById("audio-check-list"); if (!outEl) return;
+      outEl.innerHTML = Object.entries(CUSTOM_AUDIO_PATHS).map(([key, path]) => {
+        const ok = !!(audioEngine && audioEngine.ready[key]);
+        return `<div>${ok ? "✅" : "⚠️"} <code>${path}</code> — <strong style="color:${ok ? "#4ade80" : "#fbbf24"};">${ok ? "LOADED" : "FALLBACK"}</strong></div>`;
+      }).join("");
+    }
+
     class WebAudioEngine {
-      constructor(paths) { this.muted = false; this.volume = 0.9; this.buffers = {}; this.ready = {}; this.ctx = null; this.activeReplayNodes = []; setTimeout(() => this.loadAll(paths), 150); }
-      ensureCtx() { try { if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); } if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {}); } catch (_) {} return this.ctx; }
+      constructor(paths) {
+        this.muted = false; this.volume = 0.9; this.buffers = {}; this.ready = {};
+        this.ctx = null; this.activeReplayNodes = [];
+        setTimeout(() => this.loadAll(paths), 150);
+      }
+      ensureCtx() {
+        try {
+          if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); }
+          if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+        } catch (_) {}
+        return this.ctx;
+      }
       async loadAll(paths) {
         for (const [key, url] of Object.entries(paths)) {
           this.ready[key] = false;
-          try { const res = await fetch(url, { cache: "no-store" }); if (!res.ok) continue; const arr = await res.arrayBuffer(); const ctx = this.ensureCtx(); if (ctx && ctx.decodeAudioData) { const buf = await ctx.decodeAudioData(arr.slice(0)); this.buffers[key] = buf; this.ready[key] = true; syncAudioDots(); } } catch (_) { this.ready[key] = false; }
+          try {
+            const res = await fetch(url, { cache: "no-store" });
+            if (!res.ok) continue;
+            const arr = await res.arrayBuffer();
+            const ctx = this.ensureCtx();
+            if (ctx && ctx.decodeAudioData) {
+              const buf = await ctx.decodeAudioData(arr.slice(0));
+              this.buffers[key] = buf; this.ready[key] = true; syncAudioDots();
+            }
+          } catch (_) { this.ready[key] = false; }
         }
         renderAudioFileChecker();
       }
       playBuffer(key, vol = 1, forReplay = false) {
-        if (this.muted) return false; const ctx = this.ensureCtx(), buf = this.buffers[key]; if (!ctx || !buf) return false;
-        try { const src = ctx.createBufferSource(); src.buffer = buf; const gain = ctx.createGain(); gain.gain.value = Math.max(0, Math.min(1, vol * this.volume)); src.connect(gain); gain.connect(ctx.destination); src.start(0); if (forReplay) this.activeReplayNodes.push({ node: src, gain }); return true; } catch (_) { return false; }
+        if (this.muted) return false;
+        const ctx = this.ensureCtx(), buf = this.buffers[key];
+        if (!ctx || !buf) return false;
+        try {
+          const src = ctx.createBufferSource(); src.buffer = buf;
+          const gain = ctx.createGain(); gain.gain.value = Math.max(0, Math.min(1, vol * this.volume));
+          src.connect(gain); gain.connect(ctx.destination); src.start(0);
+          if (forReplay) this.activeReplayNodes.push({ node: src, gain });
+          return true;
+        } catch (_) { return false; }
       }
-      stopReplayAudio() { this.activeReplayNodes.forEach(({ node, gain }) => { try { gain.gain.value = 0; node.stop(0); node.disconnect(); } catch (_) {} }); this.activeReplayNodes = []; }
+      stopReplayAudio() {
+        this.activeReplayNodes.forEach(({ node, gain }) => {
+          try { gain.gain.value = 0; node.stop(0); node.disconnect(); } catch (_) {}
+        });
+        this.activeReplayNodes = [];
+      }
     }
 
-    const audioEngine = new WebAudioEngine(CUSTOM_AUDIO_PATHS);
-    let muted = false;
-    function syncAudioDots() { document.querySelectorAll("#audio-dots .audio-dot").forEach((dot) => { dot.classList.toggle("ready", !!audioEngine.ready[dot.dataset.k]); }); }
+    audioEngine = new WebAudioEngine(CUSTOM_AUDIO_PATHS);
+
     function playFallbackTone(type, forReplay = false) {
       try {
-        const ctx = audioEngine.ensureCtx(); if (!ctx) return; const now = ctx.currentTime, v = audioEngine.volume;
+        const ctx = audioEngine && audioEngine.ensureCtx(); if (!ctx) return;
+        const now = ctx.currentTime, v = audioEngine.volume;
         const osc = ctx.createOscillator(), gain = ctx.createGain(); osc.connect(gain); gain.connect(ctx.destination);
         if (type === "hit") { osc.type = "triangle"; osc.frequency.setValueAtTime(260, now); osc.frequency.exponentialRampToValueAtTime(80, now + 0.08); gain.gain.setValueAtTime(0.28 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12); osc.start(now); osc.stop(now + 0.13); }
         else if (type === "six") { osc.type = "sine"; osc.frequency.setValueAtTime(420, now); osc.frequency.exponentialRampToValueAtTime(920, now + 0.4); gain.gain.setValueAtTime(0.22 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 1.8); osc.start(now); osc.stop(now + 1.9); if (forReplay) audioEngine.activeReplayNodes.push({ node: osc, gain }); }
@@ -361,14 +412,17 @@
         else { osc.frequency.setValueAtTime(310, now); gain.gain.setValueAtTime(0.07 * v, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12); osc.start(now); osc.stop(now + 0.14); }
       } catch (_) {}
     }
+
     function playSfx(type, forReplay = false) {
-      if (muted) return; let played = false;
+      if (muted || !audioEngine) return;
+      let played = false;
       if (type === "six") { const b = audioEngine.playBuffer("boundary", 1, forReplay), c = audioEngine.playBuffer("crowd", 0.85, forReplay); played = !!(b || c); }
       else if (type === "wicket") { const w = audioEngine.playBuffer("wicket", 1, forReplay), c = audioEngine.playBuffer("crowd", 0.65, forReplay); played = !!(w || c); }
       else if (type === "hit") played = audioEngine.playBuffer("batHit", 0.95, false);
       else if (type === "bowl") played = audioEngine.playBuffer("bowl", 0.75, false);
       if (!played) playFallbackTone(type, forReplay);
     }
+
     function triggerHaptic(type) { if (!navigator.vibrate) return; if (type === "six") navigator.vibrate([45, 30, 70]); else if (type === "wicket") navigator.vibrate([100, 40, 100, 40, 140]); else navigator.vibrate(25); }
 
     const canvas = document.getElementById("scene"), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -519,10 +573,6 @@
       if (!list.length) { listEl.textContent = "No matches saved yet."; return; }
       listEl.innerHTML = list.map((m) => `<div>• <strong>${m.team}</strong> (${m.mode}) — <strong>${m.score}</strong> [${m.overs} ov, ${m.maxKph} KPH] <span style="color:#fde047;">${m.result}</span> <span style="color:#64748b;">(${m.time})</span></div>`).join("");
     }
-    function renderAudioFileChecker() {
-      const outEl = document.getElementById("audio-check-list"); if (!outEl) return;
-      outEl.innerHTML = Object.entries(CUSTOM_AUDIO_PATHS).map(([key, path]) => { const ok = !!audioEngine.ready[key]; return `<div>${ok ? "✅" : "⚠️"} <code>${path}</code> — <strong style="color:${ok ? "#4ade80" : "#fbbf24"};">${ok ? "LOADED" : "FALLBACK"}</strong></div>`; }).join("");
-    }
     document.getElementById("history-btn").onclick = () => {
       const show = !historyBox.classList.contains("show");
       historyBox.classList.toggle("show", show);
@@ -530,15 +580,15 @@
     };
     document.getElementById("clear-history-btn").onclick = () => { try { localStorage.removeItem(HISTORY_KEY); } catch (_) {} renderMatchHistory(); };
 
-    let replayToken = 0, replayIntervalId = null;
-    function clearReplayState() { replayToken++; clearInterval(replayIntervalId); replayIntervalId = null; audioEngine.stopReplayAudio(); inReplay = false; replayBadge.classList.remove("show"); }
+    function clearReplayState() { replayToken++; clearInterval(replayIntervalId); replayIntervalId = null; if (audioEngine) audioEngine.stopReplayAudio(); inReplay = false; replayBadge.classList.remove("show"); }
     function syncFreeHitUi() { freeHitPill.classList.toggle("show", freeHit); powerPill.classList.toggle("show", powerBoost); }
 
-    document.getElementById("vol-slider").oninput = (e) => { audioEngine.volume = Number(e.target.value); };
+    document.getElementById("vol-slider").oninput = (e) => { if (audioEngine) audioEngine.volume = Number(e.target.value); };
     document.getElementById("power-btn").onclick = (e) => { powerBoost = !powerBoost; e.target.classList.toggle("active", powerBoost); syncFreeHitUi(); toastEl.textContent = powerBoost ? "⚡ POWER BOOST ON" : "POWER BOOST OFF"; };
 
     document.getElementById("start-play-btn").onclick = () => {
-      audioEngine.ensureCtx(); selectedTeam = document.getElementById("menu-team").value; document.getElementById("team-select").value = selectedTeam;
+      if (audioEngine) audioEngine.ensureCtx();
+      selectedTeam = document.getElementById("menu-team").value; document.getElementById("team-select").value = selectedTeam;
       maxOvers = Number(document.getElementById("menu-overs").value); document.getElementById("overs-select").value = String(maxOvers);
       stats.CHASE.maxBalls = maxOvers * 6; stats.CHASE.target = 10 + maxOvers * 8;
       setLevel(document.getElementById("menu-level").value); setMode(document.getElementById("menu-mode").value);
@@ -553,7 +603,7 @@
     document.getElementById("team-select").onchange = (e) => { selectedTeam = e.target.value; applyTeamColors(); updateHud(); };
     document.getElementById("pitch-select").onchange = (e) => { pitchType = e.target.value; pitchMat.color.setHex(PITCH_MODES[pitchType].color); toastEl.textContent = `PITCH: ${pitchType}`; };
     document.getElementById("overs-select").onchange = (e) => { maxOvers = Number(e.target.value); stats.CHASE.maxBalls = maxOvers * 6; stats.CHASE.target = 10 + maxOvers * 8; updateHud(); };
-    document.getElementById("mute-btn").onclick = (e) => { muted = !muted; audioEngine.muted = muted; if (muted) audioEngine.stopReplayAudio(); e.target.textContent = muted ? "SFX: OFF" : "SFX: ON"; };
+    document.getElementById("mute-btn").onclick = (e) => { muted = !muted; if (audioEngine) { audioEngine.muted = muted; if (muted) audioEngine.stopReplayAudio(); } e.target.textContent = muted ? "SFX: OFF" : "SFX: ON"; };
 
     function setLevel(nextLevel) { level = nextLevel; ["normal", "medium", "hard"].forEach((k) => document.getElementById("lvl-" + k).classList.toggle("active", nextLevel.toLowerCase() === k)); }
     document.getElementById("lvl-normal").onclick = () => setLevel("NORMAL"); document.getElementById("lvl-medium").onclick = () => setLevel("MEDIUM"); document.getElementById("lvl-hard").onclick = () => setLevel("HARD");
@@ -646,13 +696,33 @@
       document.getElementById("sum-runs").textContent = String(overStats.runs); document.getElementById("sum-wkts").textContent = String(overStats.wkts); document.getElementById("sum-speed").textContent = String(maxSpeedKph);
       document.getElementById("sum-4s").textContent = String(overStats.fours); document.getElementById("sum-6s").textContent = String(overStats.sixes); document.getElementById("sum-ex").textContent = String(overStats.extras);
       saveMatchHistory(title); renderMatchHistory(); renderAudioFileChecker();
-      historyBox.classList.add("show");
-      overlayCard.classList.add("show");
+      historyBox.classList.add("show"); overlayCard.classList.add("show");
     }
     document.getElementById("card-share").onclick = async () => { const s = stats[mode], text = `SBKV CRICKET — ${TEAMS[selectedTeam].name}: ${s.runs}/${s.wkts} Max ${maxSpeedKph} KPH`; if (navigator.share) await navigator.share({ title: "SBKV CRICKET", text }); else if (navigator.clipboard) { await navigator.clipboard.writeText(text); toastEl.textContent = "SCORE COPIED!"; } };
 
-    let replayToken = 0, replayIntervalId = null;
-    function startReplayThenFinish(label, runsAdd, wktAdd, msg, kind = "", isBoundaryReplay = false) { clearInterval(replayIntervalId); replayIntervalId = null; audioEngine.stopReplayAudio(); const currentToken = ++replayToken, pending = { label, runsAdd, wktAdd, msg, kind }; if (replayFrames.length > 8) { inReplay = true; replayIdx = 0; replayBadge.classList.add("show"); if (isBoundaryReplay) playSfx("six", true); const finishNow = () => { if (currentToken !== replayToken) return; clearInterval(replayIntervalId); replayIntervalId = null; audioEngine.stopReplayAudio(); inReplay = false; replayBadge.classList.remove("show"); finishBall(pending.label, pending.runsAdd, pending.wktAdd, pending.msg, pending.kind); }; replayIntervalId = setInterval(() => { if (currentToken !== replayToken || paused) return; const fr = replayFrames[replayIdx++]; if (!fr) { finishNow(); return; } ball.position.set(fr.x, fr.y, fr.z); camera.position.set(fr.x * 0.4 + 6, 8.2, fr.z + 12); camera.lookAt(fr.x, fr.y, fr.z); }, 40); } else finishBall(pending.label, pending.runsAdd, pending.wktAdd, pending.msg, pending.kind); }
+    function startReplayThenFinish(label, runsAdd, wktAdd, msg, kind = "", isBoundaryReplay = false) {
+      clearInterval(replayIntervalId); replayIntervalId = null;
+      if (audioEngine) audioEngine.stopReplayAudio();
+      const currentToken = ++replayToken, pending = { label, runsAdd, wktAdd, msg, kind };
+      if (replayFrames.length > 8) {
+        inReplay = true; replayIdx = 0; replayBadge.classList.add("show");
+        if (isBoundaryReplay) playSfx("six", true);
+        const finishNow = () => {
+          if (currentToken !== replayToken) return;
+          clearInterval(replayIntervalId); replayIntervalId = null;
+          if (audioEngine) audioEngine.stopReplayAudio();
+          inReplay = false; replayBadge.classList.remove("show");
+          finishBall(pending.label, pending.runsAdd, pending.wktAdd, pending.msg, pending.kind);
+        };
+        replayIntervalId = setInterval(() => {
+          if (currentToken !== replayToken || paused) return;
+          const fr = replayFrames[replayIdx++];
+          if (!fr) { finishNow(); return; }
+          ball.position.set(fr.x, fr.y, fr.z);
+          camera.position.set(fr.x * 0.4 + 6, 8.2, fr.z + 12); camera.lookAt(fr.x, fr.y, fr.z);
+        }, 40);
+      } else finishBall(pending.label, pending.runsAdd, pending.wktAdd, pending.msg, pending.kind);
+    }
 
     function finishBall(label, runsAdd, wktAdd, msg, kind = "") { const s = stats[mode], isNoBall = !!ball.userData.noBall, isWide = !!ball.userData.wide && state !== "HIT", isExtra = isNoBall || isWide; if (isNoBall) { freeHit = true; runsAdd += 1; overStats.extras += 1; showEventBanner("NO BALL + FREE HIT", "freehit"); triggerUmpireSignal("EXTRA"); playFallbackTone("extra", false); } else if (isWide) { runsAdd += 1; overStats.extras += 1; showEventBanner("WIDE BALL (+1)", "extra"); triggerUmpireSignal("EXTRA"); playFallbackTone("extra", false); } const actualWkt = (freeHit && wktAdd > 0) ? 0 : wktAdd; if (freeHit && wktAdd > 0) { msg = "⚡ FREE HIT! NOT OUT"; showEventBanner("FREE HIT! NOT OUT", "freehit"); } if (!isExtra) { s.balls++; if (actualWkt === 0) freeHit = false; } s.runs += runsAdd; s.wkts += actualWkt; overStats.runs += runsAdd; overStats.wkts += actualWkt; if (runsAdd === 4 && !isExtra) { overStats.fours++; sixStreak = 0; } else if (runsAdd === 6 && !isExtra) { overStats.sixes++; sixStreak++; } else if (actualWkt > 0 || (!isExtra && runsAdd === 0)) sixStreak = 0; ball.userData.wide = false; ball.userData.noBall = false; pushBallLog(isNoBall ? (runsAdd > 1 ? `${runsAdd - 1}NB` : "NB") : isWide ? "WD" : actualWkt ? (label || "W") : label, isExtra ? "ex" : actualWkt ? "w" : kind); toastEl.textContent = msg; updateHud(); resetBall(); const maxBalls = maxOvers * 6; if (mode === "CHASE" && s.runs >= s.target) { showSummaryCard("CHASE WON!", `Target ${s.target} achieved!`); return; } if (s.balls >= maxBalls) { showSummaryCard(mode === "CHASE" ? (s.runs >= s.target ? "CHASE WON!" : "CHASE FAILED") : "INNINGS COMPLETE", `Final Score: ${s.runs}-${s.wkts}.`); return; } if (s.balls > 0 && s.balls % 6 === 0 && !isExtra) { if (s.balls / 6 >= maxOvers - 1 && currentFieldSet !== "DEATH") { document.getElementById("field-set-select").value = "DEATH"; applyFieldSet("DEATH"); } showSummaryCard("OVER COMPLETE", `Total: ${s.runs}-${s.wkts}.`); return; } if (autoPlayActive && mode !== "BOWL") autoBowlTimer = setTimeout(deliverBall, 1000); }
 
