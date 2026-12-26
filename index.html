@@ -97,7 +97,6 @@
     .radar-dot { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #ef4444; border: 1px solid #fff; }
     .radar-ball { position: absolute; width: 5.5px; height: 5.5px; margin: -2.75px 0 0 -2.75px; border-radius: 50%; background: #fde047; }
 
-    /* Compact Side Pitch Map — safely below top-right HUD */
     .pitch-pad {
       position: fixed; right: 10px; top: 104px; width: 82px; z-index: 16; display: none;
       background: rgba(15,23,42,0.9); border: 1.5px solid rgba(232,121,249,0.85);
@@ -671,7 +670,12 @@
         bodyPivot.add(rArmPivot);
 
         g.scale.setScalar(scale);
-        g.userData = { jerseyMat, pantsMat, helmetMat, bodyPivot, headPivot, armPivot, rArmPivot, legL, legR, diveTimer: 0, baseScale: scale, brain: { role, agility: 0.9 + Math.random() * 0.25, reactionDelay: 0.08, targetX: 0, targetZ: 0, thinkTimer: 0, decision: "HOLD" } };
+        g.userData = {
+          jerseyMat, pantsMat, helmetMat, bodyPivot, headPivot,
+          armPivot, rArmPivot, handAnchor, legL, legR,
+          diveTimer: 0, baseScale: scale,
+          brain: { role, agility: 0.9 + Math.random() * 0.25, reactionDelay: 0.08, targetX: 0, targetZ: 0, thinkTimer: 0, decision: "HOLD" }
+        };
         return g;
       }
 
@@ -810,7 +814,8 @@
       function syncBallToBowlerHand() {
         bowler.updateMatrixWorld(true);
         const pos = new THREE.Vector3();
-        bowler.userData.handAnchor.getWorldPosition(pos);
+        const anchor = bowler.userData.handAnchor || bowler.userData.armPivot || bowler;
+        anchor.getWorldPosition(pos);
         ball.position.copy(pos); ballVel.set(0, 0, 0);
       }
 
